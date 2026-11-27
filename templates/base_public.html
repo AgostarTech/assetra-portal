@@ -11,7 +11,7 @@
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
 
-      gtag('config', 'G-VTG8RDGLLN');
+      gtag('config', 'G-VTG8RDGLLN', { 'analytics_storage': 'denied' });
     </script>
 
     <meta charset="UTF-8">
@@ -77,6 +77,127 @@
 
     <!-- Public Footer Include -->
     {% include 'public/includes/footer.html' %}
+
+    <!-- Simple 3-Category Cookie Box -->
+    <style>
+        .app-cookie-box {
+            position: fixed;
+            left: 20px;
+            bottom: 20px;
+            z-index: 99998;
+            max-width: 360px;
+            width: calc(100% - 40px);
+            padding: 15px 16px;
+            background: #ffffff;
+            color: #0f172a;
+            border: 1px solid rgba(15, 23, 42, 0.15);
+            border-left: 4px solid #086070;
+            border-radius: 12px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+            display: none;
+            font-size: 12.5px;
+        }
+        .app-cookie-box.is-visible {
+            display: block;
+        }
+        .app-cookie-box strong {
+            display: block;
+            font-size: 13.5px;
+            font-weight: 800;
+            margin-bottom: 8px;
+            color: #0f172a;
+        }
+        .app-cookie-checks {
+            display: grid;
+            gap: 7px;
+            margin-bottom: 12px;
+        }
+        .app-cookie-checks label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            color: #1e293b;
+        }
+        .app-cookie-save {
+            padding: 7px 14px;
+            border: 0;
+            border-radius: 8px;
+            background: #086070;
+            color: #ffffff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .app-cookie-save:hover {
+            background: #064b58;
+        }
+    </style>
+
+    <div class="app-cookie-box" id="appCookieBox" role="region" aria-label="Cookie choices">
+        <strong>Cookie Choices</strong>
+        <div class="app-cookie-checks">
+            <label><input type="checkbox" checked disabled> 1. Necessary (Login &amp; Security)</label>
+            <label><input type="checkbox" id="chkPreferences" checked> 2. Preferences (Theme &amp; UI)</label>
+            <label><input type="checkbox" id="chkAnalytics"> 3. Analytics (Usage Stats)</label>
+        </div>
+        <button type="button" class="app-cookie-save" id="btnSaveCookies">Save Choices</button>
+    </div>
+
+    <script>
+    (function () {
+        var box = document.getElementById("appCookieBox");
+        var chkPref = document.getElementById("chkPreferences");
+        var chkAna = document.getElementById("chkAnalytics");
+        var btnSave = document.getElementById("btnSaveCookies");
+        if (!box || !btnSave) return;
+
+        function getCookieValue(name) {
+            var parts = ("; " + document.cookie).split("; " + name + "=");
+            if (parts.length === 2) return decodeURIComponent(parts.pop().split(";").shift());
+            return null;
+        }
+
+        function applyAnalytics(enabled) {
+            if (typeof window.gtag === "function") {
+                window.gtag("consent", "update", {
+                    analytics_storage: enabled ? "granted" : "denied"
+                });
+            }
+        }
+
+        var existing = getCookieValue("assetra_cookie_consent");
+        if (!existing) {
+            box.classList.add("is-visible");
+        } else {
+            try {
+                var parsed = JSON.parse(existing);
+                if (chkPref) chkPref.checked = Boolean(parsed.preferences);
+                if (chkAna) chkAna.checked = Boolean(parsed.analytics);
+                applyAnalytics(Boolean(parsed.analytics));
+            } catch (e) {
+                box.classList.add("is-visible");
+            }
+        }
+
+        btnSave.addEventListener("click", function () {
+            var payload = {
+                necessary: true,
+                preferences: chkPref ? chkPref.checked : false,
+                analytics: chkAna ? chkAna.checked : false
+            };
+            var secure = window.location.protocol === "https:" ? "; Secure" : "";
+            document.cookie =
+                "assetra_cookie_consent=" +
+                encodeURIComponent(JSON.stringify(payload)) +
+                "; path=/; max-age=" +
+                (90 * 86400) +
+                "; SameSite=Lax" +
+                secure;
+            applyAnalytics(payload.analytics);
+            box.classList.remove("is-visible");
+        });
+    })();
+    </script>
 
 </body>
 </html>

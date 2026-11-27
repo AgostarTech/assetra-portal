@@ -53,6 +53,12 @@
                         <span class="footer-link-text">Privacy Policy</span>
                     </a>
                 </li>
+                <li>
+                    <a href="#cookie-choices" class="assetra-footer-link" id="footerCookieChoicesLink">
+                        <span class="footer-link-dot"></span>
+                        <span class="footer-link-text">Cookie Choices</span>
+                    </a>
+                </li>
             </ul>
         </div>
 
@@ -385,18 +391,29 @@
         const cols = footer.querySelectorAll(".reveal-col");
         if (!("IntersectionObserver" in window)) {
             cols.forEach(col => col.classList.add("is-visible"));
-            return;
+        } else {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        cols.forEach(col => col.classList.add("is-visible"));
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.15 });
+
+            observer.observe(footer);
         }
 
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    cols.forEach(col => col.classList.add("is-visible"));
-                    observer.unobserve(entry.target);
+        const cookieLink = document.getElementById("footerCookieChoicesLink");
+        if (cookieLink) {
+            cookieLink.addEventListener("click", (event) => {
+                event.preventDefault();
+                const box = document.getElementById("appCookieBox");
+                if (box) {
+                    box.classList.add("is-visible");
+                    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
                 }
             });
-        }, { threshold: 0.15 });
-
-        observer.observe(footer);
+        }
     })();
 </script>

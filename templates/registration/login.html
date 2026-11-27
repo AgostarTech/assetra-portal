@@ -258,6 +258,40 @@
         transform: scale(1.04);
     }
 
+    /* REMEMBER ME ROW */
+    .pw-auth__session-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 2px;
+    }
+
+    .pw-auth__remember {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--login-text);
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .pw-auth__remember input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        accent-color: var(--login-teal);
+        cursor: pointer;
+    }
+
+    .pw-auth__session-hint {
+        font-size: 10.5px;
+        color: var(--login-muted);
+    }
+
     /* SUBMIT BUTTON WITH SHIMMER ANIMATION */
     .pw-auth__submit {
         position: relative;
@@ -390,6 +424,11 @@
 
         <form method="post" action="{% url 'accounts:login' %}" class="pw-auth__form" id="pwLoginForm">
             {% csrf_token %}
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% elif request.GET.next %}
+                <input type="hidden" name="next" value="{{ request.GET.next }}">
+            {% endif %}
 
             <div class="pw-auth__field">
                 <div class="pw-auth__label-row">
@@ -412,8 +451,16 @@
                 </div>
             </div>
 
+            <div class="pw-auth__session-row">
+                <label class="pw-auth__remember" for="remember_me">
+                    <input type="checkbox" name="remember_me" id="remember_me" value="on">
+                    <span>Keep me signed in (7 days)</span>
+                </label>
+                <span class="pw-auth__session-hint">30-min idle lock</span>
+            </div>
+
             <button type="submit" class="pw-auth__submit" id="pwLoginSubmit">
-                <span class="pw-auth__submit-label">Sign In & Verify</span>
+                <span class="pw-auth__submit-label">Sign In &amp; Verify</span>
                 <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </button>
         </form>

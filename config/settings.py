@@ -10,6 +10,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # --------------------------------------------------
 SECRET_KEY = config("SECRET_KEY")
 DEBUG = config("DEBUG", default=False, cast=bool)
+IS_PROD = not DEBUG
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -19,6 +20,25 @@ ALLOWED_HOSTS = [
     ).split(",")
     if host.strip()
 ]
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in config(
+        "CSRF_TRUSTED_ORIGINS",
+        default="https://assetra.africa,https://www.assetra.africa,https://*.onrender.com",
+    ).split(",")
+    if origin.strip()
+]
+
+# Render / reverse-proxy TLS detection
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=IS_PROD, cast=bool)
+SECURE_HSTS_SECONDS = 31536000 if IS_PROD else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = IS_PROD
+SECURE_HSTS_PRELOAD = IS_PROD
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 # --------------------------------------------------
 # APPLICATIONS
@@ -83,13 +103,41 @@ WSGI_APPLICATION = "config.wsgi.application"
 # --------------------------------------------------
 # DATABASE - SUPABASE POSTGRESQL (CLOUD)
 # --------------------------------------------------
+DATABASE_URL = config("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")
 DATABASES = {
     "default": dj_database_url.config(
-        default=config("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
+        default=DATABASE_URL,
         conn_max_age=600,
-        ssl_require=True,
+        ssl_require=not DATABASE_URL.startswith("sqlite"),
     )
 }
+
+# --------------------------------------------------
+# SESSION & COOKIE MANAGEMENT
+# --------------------------------------------------
+SESSION_ENGINE = "django.contrib.sessions.backends.db"
+
+# 30-minute sliding inactivity timeout + 5-minute pre-expiry warning
+SESSION_IDLE_TIMEOUT_SECONDS = config("SESSION_IDLE_TIMEOUT_SECONDS", default=1800, cast=int)
+SESSION_WARNING_SECONDS = config("SESSION_WARNING_SECONDS", default=300, cast=int)
+SESSION_COOKIE_AGE = SESSION_IDLE_TIMEOUT_SECONDS
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+SESSION_COOKIE_NAME = "__Host-sessionid" if IS_PROD else "sessionid"
+SESSION_COOKIE_SECURE = IS_PROD
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_PATH = "/"
+
+CSRF_COOKIE_NAME = "__Host-csrftoken" if IS_PROD else "csrftoken"
+CSRF_COOKIE_SECURE = IS_PROD
+CSRF_COOKIE_HTTPONLY = False  # Keep False if frontend JS reads CSRF token for AJAX/ping requests
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_PATH = "/"
+
+COOKIE_CONSENT_NAME = "assetra_cookie_consent"
+COOKIE_CONSENT_MAX_AGE = 60 * 60 * 24 * 90  # 90 days
 
 # --------------------------------------------------
 # CUSTOM USER MODEL & BACKENDS
@@ -97,7 +145,7 @@ DATABASES = {
 AUTH_USER_MODEL = "accounts.CustomUser"
 
 AUTHENTICATION_BACKENDS = [
-    'django.contrib.auth.backends.ModelBackend',
+    "django.contrib.auth.backends.ModelBackend",
 ]
 
 # --------------------------------------------------

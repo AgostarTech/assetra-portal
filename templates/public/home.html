@@ -1,511 +1,495 @@
 {% extends "base_public.html" %}
 {% load static %}
 
-{% block title %}Assetra Africa Portal | Intelligent Asset Management{% endblock %}
+{% block title %}Assetra Africa | Asset &amp; Portfolio Registry{% endblock %}
 
 {% block content %}
 
 <style>
     :root {
-        --asset-bg: #f4f7f9;
-        --asset-surface: #ffffff;
-        --asset-teal: #086070;
-        --asset-teal-hover: #064b58;
-        --asset-teal-soft: rgba(8, 96, 112, 0.08);
-        --asset-emerald: #16845b;
-        --asset-text: #0F172A;
-        --asset-muted: #687181;
-        --asset-border: rgba(15, 23, 42, 0.08);
+        --bg: #f4f7f9;
+        --surface: #ffffff;
+        --teal: #086070;
+        --teal-hover: #064b58;
+        --teal-soft: rgba(8, 96, 112, 0.08);
+        --text: #0f172a;
+        --muted: #5b6577;
+        --border: #e2e8f0;
     }
 
-    .asset-home {
-        background: var(--asset-bg);
-        color: var(--asset-text);
-        font-family: 'Inter', "Segoe UI", Arial, sans-serif;
-        overflow-x: hidden;
+    .home-wrap {
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    .asset-home * {
+    .home-wrap * {
         box-sizing: border-box;
     }
 
-    .asset-container {
-        width: min(1140px, calc(100% - 40px));
-        margin-inline: auto;
+    .wrap-inner {
+        width: min(1120px, calc(100% - 32px));
+        margin: 0 auto;
         position: relative;
         z-index: 2;
     }
 
-    /* BRAND LOGO HEADER BAR */
-    .asset-public-navbar {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 80px;
-        display: flex;
-        align-items: center;
-        z-index: 10;
-        border-bottom: 1px solid var(--asset-border);
-        background: rgba(255, 255, 255, 0.85);
-        backdrop-filter: blur(8px);
-    }
-
-    .asset-brand-link {
+    .btn {
         display: inline-flex;
         align-items: center;
-        gap: 12px;
+        justify-content: center;
+        gap: 6px;
+        padding: 10px 18px;
+        border-radius: 7px;
+        font-size: 0.875rem;
+        font-weight: 600;
         text-decoration: none;
+        border: 1px solid transparent;
+        cursor: pointer;
     }
 
-    .asset-brand-logo {
-        width: 44px;
-        height: 44px;
-        border-radius: 50%;
-        object-fit: cover;
-        border: 2px solid var(--asset-teal);
-        box-shadow: 0 4px 12px rgba(8, 96, 112, 0.2);
+    .btn-primary {
+        background: var(--teal);
+        color: #ffffff;
     }
 
-    .asset-brand-text {
-        font-size: 1.15rem;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        color: var(--asset-text);
+    .btn-primary:hover {
+        background: var(--teal-hover);
     }
 
-    .asset-brand-text span {
-        color: var(--asset-teal);
+    .btn-outline {
+        background: var(--surface);
+        color: var(--teal);
+        border-color: var(--teal);
     }
 
-    .asset-eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        color: var(--asset-teal);
-        font-size: 0.72rem;
-        font-weight: 800;
-        letter-spacing: 0.2em;
-        text-transform: uppercase;
-        background: rgba(255, 255, 255, 0.9);
-        padding: 4px 10px;
-        border-radius: 4px;
+    .btn-outline:hover {
+        background: var(--teal-soft);
     }
 
-    .asset-eyebrow::before {
-        content: "";
-        width: 20px;
-        height: 2px;
-        background: var(--asset-teal);
-    }
-
-    /* FULL-SCREEN HERO WITH SLIDING BACKGROUND CAROUSEL */
-    .asset-hero {
+    /* Hero */
+    .hero {
         position: relative;
-        min-height: 640px;
+        min-height: 520px;
         display: flex;
         align-items: center;
-        padding: 130px 0 90px 0;
+        padding: 64px 0;
         overflow: hidden;
-        border-bottom: 1px solid var(--asset-border);
+        border-bottom: 1px solid var(--border);
     }
 
-    /* BACKGROUND SLIDER STYLES */
-    .asset-bg-slider {
+    .hero-slides {
         position: absolute;
         inset: 0;
-        z-index: 1;
-        pointer-events: none;
+        z-index: 0;
     }
 
-    .asset-bg-slide {
+    .hero-slide {
         position: absolute;
         inset: 0;
         opacity: 0;
-        transition: opacity 1.5s ease-in-out, transform 6s ease-out;
-        transform: scale(1.05);
+        transition: opacity 0.9s ease;
     }
 
-    .asset-bg-slide.active {
+    .hero-slide.is-active {
         opacity: 1;
-        transform: scale(1);
     }
 
-    .asset-bg-slide img {
+    .hero-slide img {
         width: 100%;
         height: 100%;
         object-fit: cover;
     }
 
-    /* LIGHT OVERLAY FOR PERFECT READABILITY */
-    .asset-bg-overlay {
+    .hero-scrim {
         position: absolute;
         inset: 0;
-        background: linear-gradient(90deg, rgba(244, 247, 249, 0.97) 0%, rgba(244, 247, 249, 0.88) 50%, rgba(244, 247, 249, 0.65) 100%);
         z-index: 1;
+        background: linear-gradient(90deg, rgba(244, 247, 249, 0.97) 0%, rgba(244, 247, 249, 0.9) 55%, rgba(244, 247, 249, 0.72) 100%);
     }
 
-    .asset-hero-content {
-        max-width: 620px;
-        animation: fadeIn 0.8s ease-out;
-    }
-
-    @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(12px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-
-    .asset-hero h1 {
-        margin: 18px 0;
-        font-size: clamp(2.5rem, 5vw, 4.2rem);
-        font-weight: 800;
-        line-height: 1.1;
-        letter-spacing: -0.03em;
-        color: var(--asset-text);
-    }
-
-    .asset-hero h1 span {
-        color: var(--asset-teal);
-    }
-
-    .asset-lead {
-        color: var(--asset-muted);
-        font-size: 1.05rem;
-        line-height: 1.7;
-        margin-bottom: 30px;
-        font-weight: 500;
-    }
-
-    .asset-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-    }
-
-    .asset-button {
-        min-height: 48px;
-        display: inline-flex;
+    .hero-grid {
+        display: grid;
+        grid-template-columns: 1.2fr 0.8fr;
+        gap: 36px;
         align-items: center;
-        justify-content: center;
-        gap: 10px;
-        padding: 12px 24px;
-        border-radius: 8px;
-        text-decoration: none;
-        font-size: 0.82rem;
+    }
+
+    .hero-tag {
+        display: inline-block;
+        font-size: 0.75rem;
         font-weight: 700;
-        letter-spacing: 0.05em;
         text-transform: uppercase;
-        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .asset-button-primary {
-        color: #ffffff;
-        background: var(--asset-teal);
-        box-shadow: 0 8px 22px rgba(8, 96, 112, 0.25);
-    }
-
-    .asset-button-primary:hover {
-        background: var(--asset-teal-hover);
-        transform: translateY(-3px);
-        box-shadow: 0 12px 28px rgba(8, 96, 112, 0.35);
-    }
-
-    .asset-button-secondary {
-        color: var(--asset-teal);
-        border: 2px solid var(--asset-teal);
-        background: rgba(255, 255, 255, 0.9);
-    }
-
-    .asset-button-secondary:hover {
-        background: var(--asset-teal-soft);
-        transform: translateY(-3px);
-    }
-
-    /* SLIDER INDICATOR DOTS */
-    .asset-bg-dots {
-        position: absolute;
-        bottom: 25px;
-        right: 40px;
-        display: flex;
-        gap: 8px;
-        z-index: 3;
-    }
-
-    .asset-bg-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: rgba(15, 23, 42, 0.3);
-        cursor: pointer;
-        transition: all 0.3s;
-    }
-
-    .asset-bg-dot.active {
-        background: var(--asset-teal);
-        width: 26px;
+        letter-spacing: 0.08em;
+        color: var(--teal);
+        background: var(--teal-soft);
+        padding: 4px 10px;
         border-radius: 5px;
     }
 
-    /* CORE CAPABILITIES SECTION */
-    .asset-section {
-        padding: 70px 0;
-        background: var(--asset-bg);
+    .hero h1 {
+        margin: 14px 0 12px;
+        font-size: clamp(2.1rem, 4vw, 3.25rem);
+        line-height: 1.12;
+        letter-spacing: -0.025em;
+        font-weight: 800;
     }
 
-    .asset-section-heading {
+    .hero h1 span {
+        color: var(--teal);
+    }
+
+    .hero p {
+        margin: 0 0 24px;
+        color: var(--muted);
+        font-size: 1rem;
+        line-height: 1.65;
+        max-width: 540px;
+    }
+
+    .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .hero-dots {
+        position: absolute;
+        bottom: 18px;
+        right: 28px;
+        z-index: 3;
+        display: flex;
+        gap: 6px;
+    }
+
+    .hero-dot {
+        width: 8px;
+        height: 8px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.25);
+        cursor: pointer;
+    }
+
+    .hero-dot.is-active {
+        width: 22px;
+        background: var(--teal);
+    }
+
+    /* Summary box */
+    .summary-box {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+
+    .summary-box h2 {
+        margin: 0 0 12px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .summary-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .summary-list li {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        padding: 8px 0;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.85rem;
+    }
+
+    .summary-list li:last-child {
+        border-bottom: 0;
+    }
+
+    .summary-list span {
+        color: var(--muted);
+        font-size: 0.8rem;
+        text-align: right;
+    }
+
+    /* Sections */
+    .sec {
+        padding: 64px 0;
+    }
+
+    .sec-white {
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+    }
+
+    .sec-head {
         max-width: 580px;
-        margin: 0 auto 40px;
-        text-align: center;
+        margin-bottom: 32px;
     }
 
-    .asset-section-heading h2 {
-        margin: 10px 0;
-        font-size: clamp(1.9rem, 3.5vw, 2.8rem);
+    .sec-head h2 {
+        margin: 0 0 8px;
+        font-size: 1.65rem;
         font-weight: 800;
         letter-spacing: -0.02em;
-        color: var(--asset-text);
     }
 
-    .asset-section-heading p {
-        color: var(--asset-muted);
-        font-size: 0.95rem;
+    .sec-head p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.92rem;
         line-height: 1.6;
     }
 
-    .asset-grid-3 {
+    .grid-3 {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 20px;
+        gap: 18px;
     }
 
-    .asset-card {
-        padding: 24px;
-        border: 1px solid var(--asset-border);
+    .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
         border-radius: 10px;
-        background: var(--asset-surface);
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
-        transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        padding: 20px;
     }
 
-    .asset-card:hover {
-        transform: translateY(-4px);
-        border-color: var(--asset-teal);
-        box-shadow: 0 10px 25px rgba(8, 96, 112, 0.08);
+    .sec-white .card {
+        background: var(--bg);
     }
 
-    .asset-card-icon {
-        width: 42px;
-        height: 42px;
-        display: grid;
-        place-items: center;
-        margin-bottom: 16px;
-        color: var(--asset-teal);
-        background: var(--asset-teal-soft);
-        border-radius: 8px;
+    .card-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
     }
 
-    .asset-card h3 {
-        margin: 0 0 8px;
-        font-size: 1.02rem;
-        font-weight: 700;
-        color: var(--asset-text);
+    .card-top i {
+        color: var(--teal);
+        font-size: 1rem;
     }
 
-    .asset-card p {
+    .card h3 {
         margin: 0;
-        color: var(--asset-muted);
+        font-size: 0.98rem;
+        font-weight: 700;
+    }
+
+    .card p {
+        margin: 0;
+        color: var(--muted);
         font-size: 0.86rem;
         line-height: 1.6;
     }
 
-    /* SECURITY HIGHLIGHT STRIP */
-    .asset-security-strip {
-        background: var(--asset-teal);
-        color: #ffffff;
-        padding: 45px 0;
-    }
-
-    .asset-security-flex {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 30px;
-    }
-
-    .asset-security-flex h2 {
-        margin: 6px 0;
-        font-size: 1.7rem;
-        font-weight: 800;
-        color: #ffffff;
-    }
-
-    .asset-security-flex p {
-        margin: 0;
-        color: rgba(255, 255, 255, 0.9);
-        font-size: 0.92rem;
-        max-width: 580px;
-        line-height: 1.6;
+    .step-badge {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--teal);
+        margin-bottom: 8px;
     }
 
     @media (max-width: 900px) {
-        .asset-hero {
-            min-height: auto;
-            padding: 120px 0 70px 0;
-        }
-        .asset-grid-3 {
+        .hero-grid,
+        .grid-3 {
             grid-template-columns: 1fr;
-        }
-        .asset-security-flex {
-            flex-direction: column;
-            align-items: flex-start;
         }
     }
 </style>
 
-<main class="asset-home">
+<div class="home-wrap">
 
-    <!-- TOP BRANDING NAVIGATION BAR WITH HOUSE.JPG LOGO -->
-    <nav class="asset-public-navbar">
-        <div class="asset-container" style="display: flex; align-items: center; justify-content: space-between;">
-            <a href="/" class="asset-brand-link">
-                <img src="{% static 'images/house.jpg' %}" alt="Assetra Africa Logo" class="asset-brand-logo">
-                <span class="asset-brand-text">Assetra <span>Africa</span></span>
-            </a>
-            <div>
-                <a href="{% url 'accounts:login' %}" class="asset-button asset-button-secondary" style="min-height: 38px; padding: 8px 16px; font-size: 0.75rem;">
-                    Sign In
-                </a>
+    <section class="hero">
+        <div class="hero-slides" id="heroSlides">
+            <div class="hero-slide is-active">
+                <img src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1920&q=80" alt="Commercial buildings">
+            </div>
+            <div class="hero-slide">
+                <img src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=1920&q=80" alt="Financial review">
+            </div>
+            <div class="hero-slide">
+                <img src="https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1920&q=80" alt="Portfolio records">
             </div>
         </div>
-    </nav>
+        <div class="hero-scrim"></div>
 
-    <!-- HERO SECTION WITH SLIDING BACKGROUND CAROUSEL -->
-    <section class="asset-hero">
-        <!-- BACKGROUND SLIDER -->
-        <div class="asset-bg-slider" id="bgSlider">
-            <div class="asset-bg-slide active">
-                <img src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1920&q=80" alt="Modern corporate building architecture">
-            </div>
-            <div class="asset-bg-slide">
-                <img src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=1920&q=80" alt="Professional financial planning session">
-            </div>
-            <div class="asset-bg-slide">
-                <img src="https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1920&q=80" alt="Corporate financial analytics">
+        <div class="wrap-inner">
+            <div class="hero-grid">
+                <div>
+                    <span class="hero-tag">Asset Registry • Tanzania</span>
+                    <h1>Track assets, documents, and <span>valuations</span> in one place.</h1>
+                    <p>
+                        A structured register for land plots, properties, shares, bonds, vehicles, and other holdings—built for clear ownership records and clean exports.
+                    </p>
+                    <div class="hero-actions">
+                        <a href="{% url 'accounts:signup' %}" class="btn btn-primary">Get started</a>
+                        <a href="{% url 'accounts:login' %}" class="btn btn-outline">Sign in to portal</a>
+                    </div>
+                </div>
+
+                <aside class="summary-box" aria-label="Tracked categories">
+                    <h2>Supported Categories</h2>
+                    <ul class="summary-list">
+                        <li><strong>Land &amp; Plots</strong> <span>Area &amp; location fields</span></li>
+                        <li><strong>Houses &amp; Buildings</strong> <span>Deeds &amp; property notes</span></li>
+                        <li><strong>Stocks &amp; Equities</strong> <span>Ticker &amp; share count</span></li>
+                        <li><strong>Bonds</strong> <span>Face value &amp; terms</span></li>
+                        <li><strong>Vehicles</strong> <span>Plate, year &amp; depreciation</span></li>
+                        <li><strong>Other Holdings</strong> <span>Serials &amp; appraisals</span></li>
+                    </ul>
+                </aside>
             </div>
         </div>
-        <div class="asset-bg-overlay"></div>
 
-        <div class="asset-container">
-            <div class="asset-hero-content">
-                <span class="asset-eyebrow">Assetra Africa Portal</span>
-                <h1>Secure Wealth &amp; <span>Asset Control</span></h1>
-                <p class="asset-lead">
-                    Centralize your asset records, monitor portfolio growth, and manage institutional-grade security with complete clarity.
-                </p>
-                <div class="asset-actions">
-                    <a href="{% url 'accounts:signup' %}" class="asset-button asset-button-primary">
-                        Get Started <span aria-hidden="true">↗</span>
-                    </a>
-                    <a href="{% url 'accounts:login' %}" class="asset-button asset-button-secondary">
-                        Client Sign In <span aria-hidden="true">→</span>
-                    </a>
+        <div class="hero-dots" id="heroDots" aria-label="Slide navigation">
+            <button type="button" class="hero-dot is-active" data-slide="0" aria-label="Slide 1"></button>
+            <button type="button" class="hero-dot" data-slide="1" aria-label="Slide 2"></button>
+            <button type="button" class="hero-dot" data-slide="2" aria-label="Slide 3"></button>
+        </div>
+    </section>
+
+    <section class="sec" id="assets">
+        <div class="wrap-inner">
+            <div class="sec-head">
+                <h2>What you can record</h2>
+                <p>Each asset type keeps only the fields that matter instead of forcing everything into a generic note.</p>
+            </div>
+
+            <div class="grid-3">
+                <article class="card">
+                    <div class="card-top">
+                        <i class="fa-solid fa-map-location-dot"></i>
+                        <h3>Land &amp; Real Estate</h3>
+                    </div>
+                    <p>Store plot numbers, land size, building details, administrative location, and valuation figures.</p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <h3>Equities &amp; Bonds</h3>
+                    </div>
+                    <p>Keep share quantities, unit prices, and fixed-income entries organized alongside your broader portfolio.</p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <i class="fa-solid fa-car"></i>
+                        <h3>Vehicles &amp; Equipment</h3>
+                    </div>
+                    <p>Record vehicle registration, model year, and value changes over time without losing supporting files.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="sec sec-white" id="features">
+        <div class="wrap-inner">
+            <div class="sec-head">
+                <h2>Built for everyday operations</h2>
+                <p>Keep files attached to records, separate user roles, and export data when you need a report.</p>
+            </div>
+
+            <div class="grid-3">
+                <article class="card">
+                    <div class="card-top">
+                        <i class="fa-solid fa-file-lines"></i>
+                        <h3>Attached Documents</h3>
+                    </div>
+                    <p>Upload title copies, certificates, and valuation documents directly to the asset they belong to.</p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <i class="fa-solid fa-user-lock"></i>
+                        <h3>Role Permissions</h3>
+                    </div>
+                    <p>Separate client, advisor, and administrative views so people only see what their role permits.</p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <i class="fa-solid fa-file-export"></i>
+                        <h3>PDF &amp; CSV Reports</h3>
+                    </div>
+                    <p>Export summaries and records for review, sharing, or offline archiving when needed.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="sec" id="setup">
+        <div class="wrap-inner">
+            <div class="sec-head">
+                <h2>How it works</h2>
+                <p>Start with an account, enter your holdings, and keep records updated as values or documents change.</p>
+            </div>
+
+            <div class="grid-3">
+                <div class="card">
+                    <span class="step-badge">STEP 01</span>
+                    <h3>Create an account</h3>
+                    <p>Register and sign in to open your workspace.</p>
+                </div>
+                <div class="card">
+                    <span class="step-badge">STEP 02</span>
+                    <h3>Add assets &amp; files</h3>
+                    <p>Fill in asset details and attach supporting documents.</p>
+                </div>
+                <div class="card">
+                    <span class="step-badge">STEP 03</span>
+                    <h3>Review &amp; export</h3>
+                    <p>Check totals, update values, and export reports.</p>
                 </div>
             </div>
         </div>
-
-        <div class="asset-bg-dots">
-            <span class="asset-bg-dot active" onclick="currentBgSlide(0)"></span>
-            <span class="asset-bg-dot" onclick="currentBgSlide(1)"></span>
-            <span class="asset-bg-dot" onclick="currentBgSlide(2)"></span>
-        </div>
     </section>
 
-    <!-- CORE CAPABILITIES -->
-    <section class="asset-section">
-        <div class="asset-container">
-            <div class="asset-section-heading">
-                <span class="asset-eyebrow" style="background: transparent; padding: 0;">Core Architecture</span>
-                <h2>Engineered for Precision</h2>
-                <p>Eliminate spreadsheet clutter and gain single-pane visibility over your traditional wealth holdings.</p>
-            </div>
-
-            <div class="asset-grid-3">
-                <article class="asset-card">
-                    <div class="asset-card-icon">
-                        <i class="fa-solid fa-folder-tree fa-lg"></i>
-                    </div>
-                    <h3>Unified Asset Records</h3>
-                    <p>Consolidate supported asset categories, ownership metrics, and audit documentation into one secure workspace.</p>
-                </article>
-
-                <article class="asset-card">
-                    <div class="asset-card-icon">
-                        <i class="fa-solid fa-shield-halved fa-lg"></i>
-                    </div>
-                    <h3>Role-Based Access</h3>
-                    <p>Enforce strict permission boundaries partitioning users into secure operational access tiers.</p>
-                </article>
-
-                <article class="asset-card">
-                    <div class="asset-card-icon">
-                        <i class="fa-solid fa-chart-line fa-lg"></i>
-                    </div>
-                    <h3>Transparent Visibility</h3>
-                    <p>Review comprehensive portfolio distribution and summary metrics optimized for rapid analysis.</p>
-                </article>
-            </div>
-        </div>
-    </section>
-
-    <!-- SECURITY HIGHLIGHT STRIP -->
-    <section class="asset-security-strip">
-        <div class="asset-container asset-security-flex">
-            <div>
-                <span class="asset-eyebrow" style="color: #ffffff; background: rgba(255,255,255,0.15);">Enterprise Standard</span>
-                <h2>Encrypted Sessions &amp; Strict Compliance</h2>
-                <p>Built with robust data controls and secure workflows tailored for professional asset managers in Tanzania.</p>
-            </div>
-            <div>
-                <a href="{% url 'accounts:login' %}" class="asset-button" style="background: #ffffff; color: var(--asset-teal);">
-                    Access Portal <span aria-hidden="true">→</span>
-                </a>
-            </div>
-        </div>
-    </section>
-
-</main>
+</div>
 
 <script>
-    let bgSlideIndex = 0;
-    const bgSlides = document.querySelectorAll('.asset-bg-slide');
-    const bgDots = document.querySelectorAll('.asset-bg-dot');
-    let bgSlideInterval;
+(function () {
+    const slides = document.querySelectorAll("#heroSlides .hero-slide");
+    const dots = document.querySelectorAll("#heroDots .hero-dot");
+    if (slides.length <= 1) return;
 
-    function showBgSlide(n) {
-        bgSlides.forEach(slide => slide.classList.remove('active'));
-        bgDots.forEach(dot => dot.classList.remove('active'));
-        
-        bgSlideIndex = (n + bgSlides.length) % bgSlides.length;
-        bgSlides[bgSlideIndex].classList.add('active');
-        bgDots[bgSlideIndex].classList.add('active');
+    let current = 0;
+    let timer = null;
+
+    function goToSlide(index) {
+        current = (index + slides.length) % slides.length;
+        slides.forEach((slide, i) => slide.classList.toggle("is-active", i === current));
+        dots.forEach((dot, i) => dot.classList.toggle("is-active", i === current));
     }
 
-    function nextBgSlide() {
-        showBgSlide(bgSlideIndex + 1);
+    function restartTimer() {
+        clearInterval(timer);
+        timer = setInterval(() => goToSlide(current + 1), 5000);
     }
 
-    function currentBgSlide(n) {
-        showBgSlide(n);
-        resetBgTimer();
-    }
+    dots.forEach((dot) => {
+        dot.addEventListener("click", () => {
+            const idx = Number(dot.dataset.slide);
+            if (!Number.isNaN(idx)) {
+                goToSlide(idx);
+                restartTimer();
+            }
+        });
+    });
 
-    function resetBgTimer() {
-        clearInterval(bgSlideInterval);
-        bgSlideInterval = setInterval(nextBgSlide, 5000);
-    }
-
-    // Start auto slide rotation every 5 seconds
-    bgSlideInterval = setInterval(nextBgSlide, 5000);
+    restartTimer();
+})();
 </script>
 
 {% endblock %}
