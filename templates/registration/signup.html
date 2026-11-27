@@ -207,7 +207,7 @@
         75% { transform: translateX(4px); }
     }
 
-    /* FORM STYLES & ICON INPUTS */
+    /* FORM STYLES */
     .pw-auth__form { display: grid; gap: 14px; }
     .pw-auth__row {
         display: grid;
@@ -215,26 +215,16 @@
         gap: 12px;
     }
     .pw-auth__field { min-width: 0; }
-    
-    .pw-auth__label { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; color: var(--login-text); font-size: 11px; font-weight: 700; }
-    .pw-auth__label i { color: var(--login-teal); font-size: 11px; }
+
+    .pw-auth__label { display: inline-block; margin-bottom: 5px; color: var(--login-text); font-size: 11px; font-weight: 700; }
 
     .pw-auth__input-wrap { position: relative; display: flex; align-items: center; }
-    
-    .pw-auth__input-icon {
-        position: absolute;
-        left: 13px;
-        color: var(--login-muted);
-        font-size: 13px;
-        pointer-events: none;
-        transition: color 0.25s ease, transform 0.25s ease;
-    }
 
     .pw-auth__input {
         display: block;
         width: 100%;
         min-height: 44px;
-        padding: 8px 12px 8px 38px;
+        padding: 8px 14px;
         border: 1px solid rgba(15, 23, 42, 0.15);
         border-radius: var(--login-radius);
         outline: none;
@@ -249,10 +239,6 @@
         border-color: var(--login-teal);
         background: #ffffff;
         box-shadow: 0 0 0 3px rgba(11, 83, 91, 0.15);
-    }
-    .pw-auth__input:focus ~ .pw-auth__input-icon {
-        color: var(--login-teal);
-        transform: scale(1.1);
     }
 
     .pw-auth__password-toggle {
@@ -403,7 +389,7 @@
             <div class="pw-auth__messages" aria-live="polite">
                 {% for message in messages %}
                     <div class="pw-auth__message {% if 'error' in message.tags %}pw-auth__message--error{% elif 'success' in message.tags %}pw-auth__message--success{% endif %}">
-                        <i class="fa-solid fa-circle-info" style="margin-right: 6px;"></i>{{ message }}
+                        <i class="fa-solid fa-circle-info" aria-hidden="true" style="margin-right: 6px;"></i>{{ message }}
                     </div>
                 {% endfor %}
             </div>
@@ -414,67 +400,49 @@
 
             <div class="pw-auth__row">
                 <div class="pw-auth__field">
-                    <label class="pw-auth__label" for="first_name">
-                        <i class="fa-solid fa-user" aria-hidden="true"></i> First Name
-                    </label>
+                    <label class="pw-auth__label" for="first_name">First Name</label>
                     <div class="pw-auth__input-wrap">
                         <input type="text" name="first_name" id="first_name" class="pw-auth__input" placeholder="First name" required>
-                        <i class="fa-solid fa-user pw-auth__input-icon" aria-hidden="true"></i>
                     </div>
                 </div>
                 <div class="pw-auth__field">
-                    <label class="pw-auth__label" for="last_name">
-                        <i class="fa-solid fa-user" aria-hidden="true"></i> Last Name
-                    </label>
+                    <label class="pw-auth__label" for="last_name">Last Name</label>
                     <div class="pw-auth__input-wrap">
                         <input type="text" name="last_name" id="last_name" class="pw-auth__input" placeholder="Last name" required>
-                        <i class="fa-solid fa-user pw-auth__input-icon" aria-hidden="true"></i>
                     </div>
                 </div>
             </div>
 
             <div class="pw-auth__field">
-                <label class="pw-auth__label" for="email">
-                    <i class="fa-solid fa-envelope" aria-hidden="true"></i> Email Address
-                </label>
+                <label class="pw-auth__label" for="email">Email Address</label>
                 <div class="pw-auth__input-wrap">
                     <input type="email" name="email" id="email" class="pw-auth__input" placeholder="name@example.com" autocomplete="email" required>
-                    <i class="fa-solid fa-at pw-auth__input-icon" aria-hidden="true"></i>
                 </div>
             </div>
 
             <div class="pw-auth__field">
-                <label class="pw-auth__label" for="phone_number">
-                    <i class="fa-solid fa-phone" aria-hidden="true"></i> Phone Number
-                </label>
+                <label class="pw-auth__label" for="phone_number">Phone Number</label>
                 <div class="pw-auth__input-wrap">
                     <input type="text" name="phone_number" id="phone_number" class="pw-auth__input" placeholder="+255..." autocomplete="tel">
-                    <i class="fa-solid fa-phone pw-auth__input-icon" aria-hidden="true"></i>
                 </div>
             </div>
 
             <div class="pw-auth__field">
-                <label class="pw-auth__label" for="password">
-                    <i class="fa-solid fa-lock" aria-hidden="true"></i> Password
-                </label>
+                <label class="pw-auth__label" for="password">Password</label>
                 <div class="pw-auth__input-wrap">
                     <input type="password" name="password" id="password" class="pw-auth__input" style="padding-right: 75px;" placeholder="Min 8 chars" autocomplete="new-password" required>
-                    <i class="fa-solid fa-key pw-auth__input-icon" aria-hidden="true"></i>
                     <button type="button" class="pw-auth__password-toggle" data-password-toggle aria-controls="password" aria-pressed="false">
-                        <i class="fa-regular fa-eye" id="togglePasswordEye"></i> Show
+                        <i class="fa-regular fa-eye" aria-hidden="true"></i> <span>Show</span>
                     </button>
                 </div>
             </div>
 
             <div class="pw-auth__field">
-                <label class="pw-auth__label" for="confirm_password">
-                    <i class="fa-solid fa-lock" aria-hidden="true"></i> Confirm Password
-                </label>
+                <label class="pw-auth__label" for="confirm_password">Confirm Password</label>
                 <div class="pw-auth__input-wrap">
                     <input type="password" name="confirm_password" id="confirm_password" class="pw-auth__input" style="padding-right: 75px;" placeholder="Re-enter" autocomplete="new-password" required>
-                    <i class="fa-solid fa-key pw-auth__input-icon" aria-hidden="true"></i>
                     <button type="button" class="pw-auth__password-toggle" data-password-toggle aria-controls="confirm_password" aria-pressed="false">
-                        <i class="fa-regular fa-eye" id="toggleConfirmEye"></i> Show
+                        <i class="fa-regular fa-eye" aria-hidden="true"></i> <span>Show</span>
                     </button>
                 </div>
             </div>
@@ -521,12 +489,15 @@
             if (!input) return;
             const show = input.type === "password";
             input.type = show ? "text" : "password";
-            
+
             const icon = button.querySelector("i");
+            const textSpan = button.querySelector("span");
             if (icon) {
                 icon.className = show ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
             }
-            button.childNodes[2] ? button.childNodes[2].textContent = show ? " Hide" : " Show" : button.textContent = show ? " Hide" : " Show";
+            if (textSpan) {
+                textSpan.textContent = show ? "Hide" : "Show";
+            }
             button.setAttribute("aria-pressed", String(show));
         });
     });

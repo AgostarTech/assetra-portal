@@ -230,6 +230,16 @@
         font-size: 12px;
     }
 
+    .trace-banner {
+        background: rgba(8, 96, 112, 0.07);
+        border: 1px solid rgba(8, 96, 112, 0.22);
+        color: var(--asset-text);
+        padding: 9px 12px;
+        border-radius: 8px;
+        font-size: 10.5px;
+        line-height: 1.4;
+    }
+
     .form-group {
         display: flex;
         flex-direction: column;
@@ -377,7 +387,7 @@
 
     <!-- Animated Glowing Gradient Border Wrapper -->
     <div class="form-workspace-glow">
-        
+
         <!-- Scrollable Form Container -->
         <div class="form-workspace">
 
@@ -411,6 +421,23 @@
                             <div class="form-group {% if field.name == 'description' %}full-width{% endif %}">
                                 {{ field.label_tag }}
                                 {{ field }}
+                                {% if field.name == 'current_estimated_value' %}
+                                    <span class="helptext">
+                                        {% if category == 'LAND' %}
+                                            Leave blank to auto-estimate using Region/District/Ward/Street-Village/Hamlet benchmarks, plot size, and purchase history.
+                                        {% elif category == 'HOUSE' %}
+                                            Leave blank to auto-estimate using location, property history, and purchase price.
+                                        {% elif category == 'VEHICLE' %}
+                                            Leave blank to auto-estimate using vehicle make/model catalog, age depreciation, and salvage floor.
+                                        {% elif category == 'STOCK' %}
+                                            Leave blank to auto-estimate using DSE/share market price &times; units.
+                                        {% elif category == 'BOND' %}
+                                            Leave blank to auto-estimate using BoT / bond benchmark price per 100 face value.
+                                        {% else %}
+                                            Leave blank to auto-estimate from category valuation rules and purchase history.
+                                        {% endif %}
+                                    </span>
+                                {% endif %}
                                 {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
                                 {% for error in field.errors %}<span class="error-msg">{{ error }}</span>{% endfor %}
                             </div>
@@ -425,13 +452,20 @@
                             <div class="form-section-header">
                                 <i class="fa-solid fa-sliders"></i>
                                 {% if category == 'VEHICLE' %}Vehicle Specifications
-                                {% elif category == 'LAND' %}Land Plot Specifications
+                                {% elif category == 'LAND' %}Land Plot Specifications (Tanzania)
                                 {% elif category == 'HOUSE' %}Building &amp; Real Estate
                                 {% elif category == 'STOCK' %}Company Stock &amp; Shares
                                 {% elif category == 'BOND' %}Government Bond Terms
                                 {% elif category == 'OTHER' %}Miscellaneous Details
                                 {% else %}Specific Specifications{% endif %}
                             </div>
+
+                            {% if category == 'LAND' and asset and asset.land_details and asset.land_details.valuation_trace %}
+                                <div class="trace-banner">
+                                    <strong><i class="fa-solid fa-route" style="color: var(--asset-primary);"></i> Last Valuation Trace:</strong>
+                                    {{ asset.land_details.valuation_trace }}
+                                </div>
+                            {% endif %}
 
                             {% for field in specific_form %}
                                 <div class="form-group">
@@ -516,17 +550,19 @@
     // Automatic Comma Separator for Amount & Numeric Inputs
     document.addEventListener("DOMContentLoaded", function () {
         const numericInputs = document.querySelectorAll('input[type="text"], input[type="number"]');
+        const matchesNumericField = (name) => {
+            const lowerName = (name || '').toLowerCase();
+            return lowerName.includes('price') || lowerName.includes('value') ||
+                lowerName.includes('amount') || lowerName.includes('capital') ||
+                lowerName.includes('valuation') || lowerName.includes('balance') ||
+                lowerName.includes('units') || lowerName.includes('size') ||
+                lowerName.includes('face_value') || lowerName.includes('liability');
+        };
 
         numericInputs.forEach(input => {
             const fieldName = input.getAttribute('name') || '';
-            const lowerName = fieldName.toLowerCase();
 
-            if (lowerName.includes('price') || lowerName.includes('value') || 
-                lowerName.includes('amount') || lowerName.includes('capital') || 
-                lowerName.includes('valuation') || lowerName.includes('balance') ||
-                lowerName.includes('units') || lowerName.includes('size') ||
-                lowerName.includes('face_value') || lowerName.includes('liability')) {
-                
+            if (matchesNumericField(fieldName)) {
                 if (input.type === 'number') {
                     input.type = 'text';
                 }
@@ -538,7 +574,7 @@
                     }
                 }
 
-                input.addEventListener('input', function (e) {
+                input.addEventListener('input', function () {
                     let cursorPosition = input.selectionStart;
                     let originalLength = input.value.length;
 
@@ -564,12 +600,8 @@
         if (form) {
             form.addEventListener('submit', function () {
                 numericInputs.forEach(input => {
-                    const fieldName = (input.getAttribute('name') || '').toLowerCase();
-                    if (fieldName.includes('price') || fieldName.includes('value') || 
-                        fieldName.includes('amount') || fieldName.includes('capital') || 
-                        fieldName.includes('valuation') || fieldName.includes('balance') ||
-                        fieldName.includes('units') || fieldName.includes('size') ||
-                        fieldName.includes('face_value') || fieldName.includes('liability')) {
+                    const fieldName = input.getAttribute('name') || '';
+                    if (matchesNumericField(fieldName)) {
                         input.value = input.value.replace(/,/g, '');
                     }
                 });

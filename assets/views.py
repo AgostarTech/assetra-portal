@@ -7,6 +7,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.http import HttpResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from .forms import (
     AssetForm,
@@ -19,6 +20,7 @@ from .forms import (
     OtherAssetForm,
 )
 from .models import Asset, AssetDocument
+from .valuation import estimate_asset_value
 
 
 # ============================================================
@@ -113,6 +115,15 @@ def _get_document_form(request):
     return AssetDocumentForm()
 
 
+def _apply_auto_valuation(asset, specific_detail):
+    """Populate valuation_date and current_estimated_value when left blank."""
+    if not asset.valuation_date:
+        asset.valuation_date = timezone.now().date()
+
+    if asset.current_estimated_value is None:
+        asset.current_estimated_value = estimate_asset_value(asset, specific_detail)
+
+
 # ============================================================
 # ASSET LIST AND CATEGORY FILTERING
 # ============================================================
@@ -197,7 +208,7 @@ def asset_detail(request, asset_id):
         asset = get_object_or_404(Asset, pk=asset_id, owner=request.user)
 
     specific_detail = _get_asset_detail(asset)
-    
+
     # Pre-process specific fields to avoid template underscore restrictions (_meta)
     specific_fields = []
     if specific_detail:
@@ -285,7 +296,7 @@ def asset_map(request):
         status=Asset.StatusChoices.ACTIVE,
         category__in=[Asset.CategoryChoices.LAND, Asset.CategoryChoices.HOUSE]
     )
-    
+
     context = {
         "geo_assets": geo_assets,
     }
@@ -296,7 +307,7 @@ def asset_map(request):
 def asset_timeline(request):
     """Renders the chronological activity history and audit lifecycle of portfolio assets."""
     user_assets = Asset.objects.filter(owner=request.user).order_by("-created_at")
-    
+
     context = {
         "user_assets": user_assets,
     }
@@ -326,9 +337,11 @@ def create_asset_generic(request, specific_form_class, category, title):
                     asset = asset_form.save(commit=False)
                     asset.owner = request.user
                     asset.category = category
-                    asset.save()
 
                     specific = specific_form.save(commit=False)
+                    _apply_auto_valuation(asset, specific)
+                    asset.save()
+
                     specific.asset = asset
                     specific.save()
 
@@ -439,9 +452,11 @@ def asset_update(request, asset_id):
                     if not updated_asset.owner_id:
                         updated_asset.owner = asset.owner
                     updated_asset.category = asset.category
-                    updated_asset.save()
 
                     specific = specific_form.save(commit=False)
+                    _apply_auto_valuation(updated_asset, specific)
+                    updated_asset.save()
+
                     specific.asset = updated_asset
                     specific.save()
 
@@ -527,7 +542,7 @@ def document_delete(request, document_id):
 
     asset_id = document.asset.id
     doc_title = document.title
-    
+
     if request.method == "POST":
         document._deleted_by = request.user
         document.delete()
@@ -559,7 +574,7 @@ def asset_report_pdf(request, asset_id):
 
         buffer = io.BytesIO()
         p = canvas.Canvas(buffer, pagesize=letter)
-        
+
         # Header Styling
         p.setFillColorRGB(0.03, 0.38, 0.44) # #086070
         p.rect(0, 735, 612, 60, fill=1, stroke=0)
@@ -573,7 +588,7 @@ def asset_report_pdf(request, asset_id):
         p.setFillColorRGB(0.06, 0.09, 0.16)
         p.setFont("Helvetica-Bold", 14)
         p.drawString(54, 680, f"Asset: {asset.name}")
-        
+
         p.setFont("Helvetica", 11)
         p.drawString(54, 650, f"Record ID: #{asset.id}")
         p.drawString(54, 630, f"Category: {asset.get_category_display()}")

@@ -9,6 +9,7 @@
 <style>
 :root {
     --asset-primary: #086070;
+    --asset-primary-hover: #064b58;
     --asset-border: rgba(15, 23, 42, 0.12);
     --asset-muted: #687181;
     --asset-text: #0F172A;
@@ -23,6 +24,34 @@
     box-shadow: 0 4px 18px rgba(15, 23, 42, .04);
     margin-bottom: 25px;
     overflow-x: auto;
+}
+
+.portfolio-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--asset-border);
+}
+
+.portfolio-search-input {
+    min-width: 260px;
+    max-width: 380px;
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid var(--asset-border);
+    border-radius: 8px;
+    font-size: 12.5px;
+    color: var(--asset-text);
+    outline: none;
+}
+
+.portfolio-search-input:focus {
+    border-color: var(--asset-primary);
+    box-shadow: 0 0 0 3px rgba(8, 96, 112, 0.12);
 }
 
 .portfolio-table {
@@ -41,6 +70,7 @@
     padding: 14px 12px;
     border-bottom: 2px solid var(--asset-border);
     letter-spacing: 0.5px;
+    white-space: nowrap;
 }
 
 .portfolio-table td {
@@ -63,6 +93,23 @@
     color: var(--asset-primary);
     background: rgba(8, 96, 112, 0.08);
     border-radius: 20px;
+    white-space: nowrap;
+}
+
+.spec-pill {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--asset-muted);
+    line-height: 1.35;
+}
+
+.trace-hint {
+    display: block;
+    margin-top: 3px;
+    font-size: 10px;
+    color: var(--asset-primary);
+    font-weight: 600;
 }
 
 .btn-action {
@@ -75,19 +122,21 @@
     font-weight: 700;
     text-decoration: none;
     cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
 }
-.btn-primary-custom { background: var(--asset-primary); color: #fff; }
-.btn-primary-custom:hover { background: #064b58; color: #fff; }
+.btn-primary-custom { background: var(--asset-primary); color: #fff; border: 1px solid var(--asset-primary); }
+.btn-primary-custom:hover { background: var(--asset-primary-hover); color: #fff; }
 .btn-outline-custom { background: #fff; border: 1px solid var(--asset-border); color: var(--asset-text); }
-.btn-outline-custom:hover { background: #f8fafc; }
-.btn-danger-custom { background: #fee2e2; color: #b91c1c; }
+.btn-outline-custom:hover { background: #f8fafc; border-color: var(--asset-primary); color: var(--asset-primary); }
+.btn-danger-custom { background: #fee2e2; color: #b91c1c; border: 1px solid transparent; }
 .btn-danger-custom:hover { background: #fecaca; }
 
 .doc-link {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     color: #dc2626;
     text-decoration: none;
@@ -96,20 +145,41 @@
     border-radius: 6px;
     border: 1px solid rgba(220, 38, 38, 0.2);
 }
-.doc-link:hover {
-    background: #fee2e2;
+.doc-link.doc-img {
+    color: var(--asset-primary);
+    background: rgba(8, 96, 112, 0.08);
+    border-color: rgba(8, 96, 112, 0.2);
 }
+.doc-link:hover {
+    opacity: 0.85;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 700;
+    font-size: 11.5px;
+    padding: 3px 9px;
+    border-radius: 12px;
+}
+.status-active { background: #dcfce7; color: #166534; }
+.status-sold { background: #fef3c7; color: #92400e; }
+.status-archived { background: #f1f5f9; color: #475569; }
 </style>
 
 <div class="asset-container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; flex-wrap: wrap; gap: 15px;">
         <div>
             <h2 style="font-size: 22px; color: var(--asset-text); margin: 0 0 4px;">{{ selected_category_label }}</h2>
-            <span style="color: var(--asset-muted); font-size: 13px;">Showing {{ asset_count }} active asset record(s) in tabular format</span>
+            <span style="color: var(--asset-muted); font-size: 13px;">Showing {{ asset_count }} asset record(s) with market valuation intelligence</span>
         </div>
-        <div style="display: flex; gap: 10px;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <a href="{% url 'assets:asset_list' %}" class="btn-action btn-outline-custom">
                 <i class="fa-solid fa-layer-group"></i> All Assets
+            </a>
+            <a href="{% url 'assets:create_land' %}" class="btn-action btn-outline-custom">
+                <i class="fa-solid fa-map-location-dot"></i> + Land
             </a>
             <a href="{% url 'assets:create_vehicle' %}" class="btn-action btn-primary-custom">
                 <i class="fa-solid fa-plus"></i> Add New Asset
@@ -119,27 +189,73 @@
 
     {% if assets %}
         <div class="table-card">
-            <table class="portfolio-table">
+            <div class="portfolio-toolbar">
+                <input type="search" id="portfolioSearch" class="portfolio-search-input" placeholder="Filter by name, category, location, ticker, or reg no..." autocomplete="off">
+                <span id="portfolioVisibleCount" style="font-size: 12px; color: var(--asset-muted); font-weight: 600;">
+                    Displaying {{ assets|length }} record(s)
+                </span>
+            </div>
+
+            <table class="portfolio-table" id="portfolioTable">
                 <thead>
                     <tr>
-                        <th>Asset Name &amp; ID</th>
+                        <th>Asset &amp; Market Intelligence</th>
                         <th>Category</th>
                         <th>Ownership</th>
-                        <th>Estimated Value</th>
+                        <th>Estimated Market Value</th>
                         <th>Purchase Price</th>
                         <th>Status</th>
-                        <th>Documents (PDF)</th>
+                        <th>Supporting Files</th>
                         <th style="text-align: right;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for asset in assets %}
-                    <tr>
+                    <tr data-asset-row data-search="{{ asset.name|lower }} {{ asset.get_category_display|lower }} {{ asset.unique_reference|default:''|lower }} {{ asset.company_name|default:''|lower }} {% if asset.category == 'LAND' and asset.land_details %}{{ asset.land_details.region|lower }} {{ asset.land_details.district|lower }} {{ asset.land_details.ward|lower }} {{ asset.land_details.location|lower }} {{ asset.land_details.plot_reference|lower }}{% elif asset.category == 'HOUSE' and asset.house_details %}{{ asset.house_details.region|lower }} {{ asset.house_details.district|lower }} {{ asset.house_details.location|lower }}{% elif asset.category == 'VEHICLE' and asset.vehicle_details %}{{ asset.vehicle_details.make|lower }} {{ asset.vehicle_details.model|lower }} {{ asset.vehicle_details.registration_number|lower }}{% elif asset.category == 'STOCK' and asset.stock_details %}{{ asset.stock_details.company|lower }} {{ asset.stock_details.ticker|default:''|lower }}{% elif asset.category == 'BOND' and asset.bond_details %}{{ asset.bond_details.issuer|lower }}{% endif %}">
                         <td>
                             <a href="{% url 'assets:asset_detail' asset.id %}" style="font-weight: 700; color: var(--asset-text); text-decoration: none;">
                                 {{ asset.name }}
                             </a>
-                            <span style="display: block; font-size: 11px; color: var(--asset-muted);">ID: #{{ asset.id }} &bull; {{ asset.created_at|date:"M d, Y" }}</span>
+                            <span style="display: block; font-size: 11px; color: var(--asset-muted);">
+                                ID: #{{ asset.id }}{% if asset.unique_reference %} &bull; Ref: {{ asset.unique_reference }}{% endif %} &bull; {{ asset.created_at|date:"M d, Y" }}
+                            </span>
+
+                            {# Category-Specific Summary & Valuation Trace #}
+                            {% if asset.category == 'LAND' and asset.land_details %}
+                                <span class="spec-pill">
+                                    <i class="fa-solid fa-location-dot" style="color: var(--asset-primary);"></i>
+                                    {% if asset.land_details.region %}{{ asset.land_details.region }}{% if asset.land_details.district %}, {{ asset.land_details.district }}{% endif %}{% if asset.land_details.ward %}, {{ asset.land_details.ward }}{% endif %} &mdash; {% endif %}
+                                    {{ asset.land_details.location }} ({{ asset.land_details.size|intcomma }} {{ asset.land_details.measurement_unit }})
+                                </span>
+                                {% if asset.land_details.valuation_trace %}
+                                    <span class="trace-hint"><i class="fa-solid fa-route"></i> {{ asset.land_details.valuation_trace|truncatechars:65 }}</span>
+                                {% endif %}
+                            {% elif asset.category == 'HOUSE' and asset.house_details %}
+                                <span class="spec-pill">
+                                    <i class="fa-solid fa-house" style="color: var(--asset-primary);"></i>
+                                    {% if asset.house_details.region %}{{ asset.house_details.region }}{% if asset.house_details.district %}, {{ asset.house_details.district }}{% endif %} &mdash; {% endif %}
+                                    {{ asset.house_details.location }} (ID: {{ asset.house_details.property_identification }})
+                                </span>
+                            {% elif asset.category == 'VEHICLE' and asset.vehicle_details %}
+                                <span class="spec-pill">
+                                    <i class="fa-solid fa-car" style="color: var(--asset-primary);"></i>
+                                    {{ asset.vehicle_details.year }} {{ asset.vehicle_details.make }} {{ asset.vehicle_details.model }} &bull; Reg: {{ asset.vehicle_details.registration_number }}
+                                </span>
+                            {% elif asset.category == 'STOCK' and asset.stock_details %}
+                                <span class="spec-pill">
+                                    <i class="fa-solid fa-chart-line" style="color: var(--asset-primary);"></i>
+                                    {{ asset.stock_details.company }}{% if asset.stock_details.ticker %} ({{ asset.stock_details.ticker }}){% endif %} &bull; {{ asset.stock_details.units|floatformat:0|intcomma }} shares
+                                </span>
+                            {% elif asset.category == 'BOND' and asset.bond_details %}
+                                <span class="spec-pill">
+                                    <i class="fa-solid fa-landmark" style="color: var(--asset-primary);"></i>
+                                    {{ asset.bond_details.issuer }} &bull; {{ asset.bond_details.coupon_rate }}% Coupon &bull; Matures {{ asset.bond_details.maturity_date|date:"M Y" }}
+                                </span>
+                            {% elif asset.category == 'OTHER' and asset.other_details %}
+                                <span class="spec-pill">
+                                    {{ asset.other_details.asset_sub_type }}{% if asset.other_details.serial_number_or_identifier %} ({{ asset.other_details.serial_number_or_identifier }}){% endif %}
+                                </span>
+                            {% endif %}
                         </td>
                         <td>
                             <span class="category-badge">{{ asset.get_category_display }}</span>
@@ -151,28 +267,44 @@
                             {% endif %}
                         </td>
                         <td>
-                            <span style="font-weight: 700; color: var(--asset-primary);">
-                                {{ asset.currency|default:"TZS" }} {{ asset.current_estimated_value|default:0|floatformat:0|intcomma }}
+                            <span style="font-weight: 800; color: var(--asset-primary);">
+                                {{ asset.currency|default:"TZS" }} {{ asset.current_estimated_value|default:0|floatformat:2|intcomma }}
                             </span>
+                            {% if asset.valuation_date %}
+                                <span style="display: block; font-size: 10.5px; color: var(--asset-muted);">As of {{ asset.valuation_date|date:"M d, Y" }}</span>
+                            {% endif %}
                         </td>
                         <td>
-                            <span>{{ asset.currency|default:"TZS" }} {{ asset.purchase_price|default:0|floatformat:0|intcomma }}</span>
+                            <span>{{ asset.currency|default:"TZS" }} {{ asset.purchase_price|default:0|floatformat:2|intcomma }}</span>
                         </td>
                         <td>
-                            <span style="color: #16764f; font-weight: 700; font-size: 12px;">{{ asset.get_status_display|default:"Active" }}</span>
+                            {% if asset.status == 'SOLD' %}
+                                <span class="status-badge status-sold">{{ asset.get_status_display }}</span>
+                            {% elif asset.status == 'ARCHIVED' %}
+                                <span class="status-badge status-archived">{{ asset.get_status_display }}</span>
+                            {% else %}
+                                <span class="status-badge status-active">{{ asset.get_status_display|default:"Active" }}</span>
+                            {% endif %}
                         </td>
                         <td>
                             {% with documents=asset.supporting_documents.all %}
                                 {% if documents %}
                                     <div style="display: flex; flex-direction: column; gap: 4px;">
                                         {% for doc in documents %}
-                                            <a href="{{ doc.file.url }}" target="_blank" class="doc-link" title="{{ doc.title }}">
-                                                <i class="fa-solid fa-file-pdf"></i> {{ doc.title|truncatechars:18 }}
+                                            {% with fname=doc.file.name|default:""|lower %}
+                                            <a href="{{ doc.file.url }}" target="_blank" rel="noopener noreferrer" class="doc-link {% if '.jpg' in fname or '.jpeg' in fname or '.png' in fname %}doc-img{% endif %}" title="{{ doc.title }}">
+                                                {% if '.jpg' in fname or '.jpeg' in fname or '.png' in fname %}
+                                                    <i class="fa-solid fa-file-image"></i>
+                                                {% else %}
+                                                    <i class="fa-solid fa-file-pdf"></i>
+                                                {% endif %}
+                                                {{ doc.title|truncatechars:18 }}
                                             </a>
+                                            {% endwith %}
                                         {% endfor %}
                                     </div>
                                 {% else %}
-                                    <span style="color: var(--asset-muted); font-size: 11.5px; font-style: italic;">No PDF attached</span>
+                                    <span style="color: var(--asset-muted); font-size: 11.5px; font-style: italic;">No file attached</span>
                                 {% endif %}
                             {% endwith %}
                         </td>
@@ -206,4 +338,30 @@
         </div>
     {% endif %}
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const searchInput = document.getElementById("portfolioSearch");
+    const rows = Array.from(document.querySelectorAll("[data-asset-row]"));
+    const countSpan = document.getElementById("portfolioVisibleCount");
+
+    if (!searchInput || !rows.length) return;
+
+    searchInput.addEventListener("input", function () {
+        const q = (searchInput.value || "").trim().toLowerCase();
+        let shown = 0;
+
+        rows.forEach(row => {
+            const haystack = row.dataset.search || "";
+            const match = haystack.includes(q);
+            row.style.display = match ? "" : "none";
+            if (match) shown++;
+        });
+
+        if (countSpan) {
+            countSpan.textContent = `Displaying ${shown} of ${rows.length} record(s)`;
+        }
+    });
+});
+</script>
 {% endblock %}

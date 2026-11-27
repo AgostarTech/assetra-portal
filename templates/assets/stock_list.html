@@ -214,7 +214,7 @@
     <section class="asset-hero">
         <div>
             <h2>Stocks &amp; Shares Management</h2>
-            <p>Track DSE, public, and private company shareholdings, unit counts, and share certificates.</p>
+            <p>Track DSE-listed, public, and private company shareholdings, unit counts, market prices, and share certificates.</p>
         </div>
         <div class="hero-actions">
             <button type="button" onclick="exportStocksCSV()" class="btn-hero-outline">
@@ -229,7 +229,7 @@
     <div class="asset-toolbar">
         <div class="search-box">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="stockSearchInput" placeholder="Search by company, ticker (e.g. NMB, CRDB), or ID..." onkeyup="filterStocksTable()">
+            <input type="text" id="stockSearchInput" placeholder="Search by company, ticker (e.g. NMB, CRDB, TBL), or ID..." onkeyup="filterStocksTable()">
         </div>
         <span class="asset-count-badge">
             Total Holdings: <strong id="stockCount">{{ assets|length }}</strong>
@@ -242,7 +242,7 @@
                 <thead>
                     <tr>
                         <th scope="col">Stock / Equity Details</th>
-                        <th scope="col">Company &amp; Ticker</th>
+                        <th scope="col">Company, Ticker &amp; Category</th>
                         <th scope="col">Units &amp; Price/Share</th>
                         <th scope="col">Estimated Valuation</th>
                         <th scope="col">Documents</th>
@@ -259,35 +259,52 @@
                                 </span>
                                 <div>
                                     <strong style="display:block; color:var(--asset-text);">{{ asset.name }}</strong>
-                                    <small style="color:var(--asset-muted);">ID: #{{ asset.id }} • {{ asset.get_status_display }}</small>
+                                    <small style="color:var(--asset-muted);">
+                                        ID: #{{ asset.id }}{% if asset.unique_reference %} • Ref: {{ asset.unique_reference }}{% endif %} • {{ asset.get_status_display }}
+                                    </small>
                                 </div>
                             </div>
                         </td>
                         <td>
                             {% if asset.stock_details %}
                                 <strong style="display:block; color:var(--asset-text);">{{ asset.stock_details.company }}</strong>
-                                <span class="status-pill">{{ asset.stock_details.ticker|default:asset.stock_details.get_share_category_display }}</span>
+                                <div style="display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px;">
+                                    {% if asset.stock_details.ticker %}
+                                        <span class="status-pill">{{ asset.stock_details.ticker }}</span>
+                                    {% endif %}
+                                    <span class="status-pill" style="background: #f1f5f9; color: #475569;">{{ asset.stock_details.get_share_category_display }}</span>
+                                </div>
                             {% else %}
                                 <span style="color:var(--asset-muted);">—</span>
                             {% endif %}
                         </td>
                         <td>
                             {% if asset.stock_details %}
-                                <strong style="display:block; color:var(--asset-text);">{{ asset.stock_details.units|floatformat:0|intcomma }} shares</strong>
-                                <small style="color:var(--asset-muted);">@ {{ asset.currency|default:"TZS" }} {{ asset.stock_details.price_per_share|floatformat:0|intcomma }}/sh</small>
+                                <strong style="display:block; color:var(--asset-text);">{{ asset.stock_details.units|floatformat:2|intcomma }} shares</strong>
+                                <small style="color:var(--asset-muted);">@ {{ asset.currency|default:"TZS" }} {{ asset.stock_details.price_per_share|floatformat:2|intcomma }}/sh</small>
                             {% else %}
                                 <span style="color:var(--asset-muted);">—</span>
                             {% endif %}
                         </td>
-                        <td style="font-weight: 750; color: var(--asset-text);">
-                            {{ asset.currency|default:"TZS" }} {{ asset.current_estimated_value|default:0|floatformat:0|intcomma }}
+                        <td style="font-weight: 750; color: var(--asset-primary);">
+                            {{ asset.currency|default:"TZS" }} {{ asset.current_estimated_value|default:0|floatformat:2|intcomma }}
+                            {% if asset.valuation_date %}
+                                <span style="display:block; font-size:10px; font-weight:500; color:var(--asset-muted);">As of {{ asset.valuation_date|date:"d M Y" }}</span>
+                            {% endif %}
                         </td>
                         <td>
                             {% with doc=asset.supporting_documents.first %}
-                                {% if doc %}
-                                    <a href="{{ doc.file.url }}" target="_blank" class="asset-action-btn" title="{{ doc.title }}">
-                                        <i class="fa-solid fa-file-pdf" style="color:#dc2626;"></i> View Doc
+                                {% if doc and doc.file %}
+                                    {% with fname=doc.file.name|default:""|lower %}
+                                    <a href="{{ doc.file.url }}" target="_blank" rel="noopener noreferrer" class="asset-action-btn" title="{{ doc.title }}">
+                                        {% if ".jpg" in fname or ".jpeg" in fname or ".png" in fname %}
+                                            <i class="fa-solid fa-file-image" style="color:var(--asset-primary);"></i>
+                                        {% else %}
+                                            <i class="fa-solid fa-file-pdf" style="color:#dc2626;"></i>
+                                        {% endif %}
+                                        View Doc
                                     </a>
+                                    {% endwith %}
                                 {% else %}
                                     <a href="{% url 'assets:asset_update' asset.id %}" class="asset-action-btn" style="color:var(--asset-muted);">
                                         <i class="fa-solid fa-upload"></i> Upload
@@ -347,21 +364,34 @@ function filterStocksTable() {
 }
 
 function exportStocksCSV() {
-    const rows = document.querySelectorAll("#stocksTable tr");
-    const csv = [];
+    const table = document.getElementById("stocksTable");
+    if (!table) return;
 
-    rows.forEach(row => {
+    const csv = [];
+    const headerRow = table.querySelector("thead tr");
+    if (headerRow) {
+        const cols = headerRow.querySelectorAll("th");
+        const headers = [];
+        for (let i = 0; i < cols.length - 2; i++) {
+            const text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
+            headers.push('"' + text.replace(/"/g, '""') + '"');
+        }
+        csv.push(headers.join(","));
+    }
+
+    const dataRows = table.querySelectorAll("tbody tr.stock-row");
+    dataRows.forEach(row => {
         if (row.style.display === "none") return;
-        const cols = row.querySelectorAll("th, td");
+        const cols = row.querySelectorAll("td");
         const rowData = [];
         for (let i = 0; i < cols.length - 2; i++) {
-            let text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
+            const text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
             rowData.push('"' + text.replace(/"/g, '""') + '"');
         }
         if (rowData.length > 0) csv.push(rowData.join(","));
     });
 
-    const csvFile = new Blob([csv.join("\n")], { type: "text/csv" });
+    const csvFile = new Blob([csv.join("\n")], { type: "text/csv;charset=utf-8;" });
     const downloadLink = document.createElement("a");
     downloadLink.download = "stocks_portfolio.csv";
     downloadLink.href = window.URL.createObjectURL(csvFile);

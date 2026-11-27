@@ -173,6 +173,13 @@
         color: var(--asset-primary);
     }
 
+    .admin-subline {
+        display: block;
+        font-size: 10.5px;
+        color: var(--asset-muted);
+        margin-top: 3px;
+    }
+
     .asset-action-btn {
         display: inline-flex;
         align-items: center;
@@ -214,7 +221,7 @@
     <section class="asset-hero">
         <div>
             <h2>Houses &amp; Buildings Management</h2>
-            <p>Track residential and commercial buildings, property IDs, locations, and building information.</p>
+            <p>Track residential and commercial buildings, Tanzania administrative locations, property IDs, and building details.</p>
         </div>
         <div class="hero-actions">
             <button type="button" onclick="exportHousesCSV()" class="btn-hero-outline">
@@ -229,7 +236,7 @@
     <div class="asset-toolbar">
         <div class="search-box">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="houseSearchInput" placeholder="Search by name, location, or property ID..." onkeyup="filterHousesTable()">
+            <input type="text" id="houseSearchInput" placeholder="Search by name, region, district, ward, location, or ID..." onkeyup="filterHousesTable()">
         </div>
         <span class="asset-count-badge">
             Total Properties: <strong id="houseCount">{{ assets|length }}</strong>
@@ -242,7 +249,7 @@
                 <thead>
                     <tr>
                         <th scope="col">Property Details</th>
-                        <th scope="col">Location &amp; ID</th>
+                        <th scope="col">Location &amp; Admin Hierarchy</th>
                         <th scope="col">Building Information</th>
                         <th scope="col">Estimated Valuation</th>
                         <th scope="col">Documents</th>
@@ -259,14 +266,21 @@
                                 </span>
                                 <div>
                                     <strong style="display:block; color:var(--asset-text);">{{ asset.name }}</strong>
-                                    <small style="color:var(--asset-muted);">ID: #{{ asset.id }} • {{ asset.get_status_display }}</small>
+                                    <small style="color:var(--asset-muted);">
+                                        ID: #{{ asset.id }}{% if asset.unique_reference %} • Ref: {{ asset.unique_reference }}{% endif %} • {{ asset.get_status_display }}
+                                    </small>
                                 </div>
                             </div>
                         </td>
                         <td>
                             {% if asset.house_details %}
                                 <strong style="display:block; color:var(--asset-text);">{{ asset.house_details.location }}</strong>
-                                <span class="status-pill">Prop ID: {{ asset.house_details.property_identification }}</span>
+                                {% if asset.house_details.region or asset.house_details.district or asset.house_details.ward or asset.house_details.street_or_village or asset.house_details.hamlet %}
+                                    <span class="admin-subline">
+                                        {% if asset.house_details.region %}{{ asset.house_details.region }}{% endif %}{% if asset.house_details.district %} &rsaquo; {{ asset.house_details.district }}{% endif %}{% if asset.house_details.ward %} &rsaquo; {{ asset.house_details.ward }}{% endif %}{% if asset.house_details.street_or_village %} &rsaquo; {{ asset.house_details.street_or_village }}{% endif %}{% if asset.house_details.hamlet %} &rsaquo; {{ asset.house_details.hamlet }}{% endif %}
+                                    </span>
+                                {% endif %}
+                                <span class="status-pill" style="margin-top: 4px;">Prop ID: {{ asset.house_details.property_identification }}</span>
                             {% else %}
                                 <span style="color:var(--asset-muted);">—</span>
                             {% endif %}
@@ -281,14 +295,24 @@
                             {% endif %}
                         </td>
                         <td style="font-weight: 750; color: var(--asset-text);">
-                            {{ asset.currency|default:"TZS" }} {{ asset.current_estimated_value|default:0|floatformat:0|intcomma }}
+                            {{ asset.currency|default:"TZS" }} {{ asset.current_estimated_value|default:0|floatformat:2|intcomma }}
+                            {% if asset.valuation_date %}
+                                <span style="display:block; font-size:10px; font-weight:500; color:var(--asset-muted);">As of {{ asset.valuation_date|date:"d M Y" }}</span>
+                            {% endif %}
                         </td>
                         <td>
                             {% with doc=asset.supporting_documents.first %}
                                 {% if doc %}
-                                    <a href="{{ doc.file.url }}" target="_blank" class="asset-action-btn" title="{{ doc.title }}">
-                                        <i class="fa-solid fa-file-pdf" style="color:#dc2626;"></i> View Doc
+                                    {% with fname=doc.file.name|default:""|lower %}
+                                    <a href="{{ doc.file.url }}" target="_blank" rel="noopener noreferrer" class="asset-action-btn" title="{{ doc.title }}">
+                                        {% if ".jpg" in fname or ".jpeg" in fname or ".png" in fname %}
+                                            <i class="fa-solid fa-file-image" style="color:var(--asset-primary);"></i>
+                                        {% else %}
+                                            <i class="fa-solid fa-file-pdf" style="color:#dc2626;"></i>
+                                        {% endif %}
+                                        View Doc
                                     </a>
+                                    {% endwith %}
                                 {% else %}
                                     <a href="{% url 'assets:asset_update' asset.id %}" class="asset-action-btn" style="color:var(--asset-muted);">
                                         <i class="fa-solid fa-upload"></i> Upload
@@ -348,21 +372,34 @@ function filterHousesTable() {
 }
 
 function exportHousesCSV() {
-    const rows = document.querySelectorAll("#housesTable tr");
-    const csv = [];
+    const table = document.getElementById("housesTable");
+    if (!table) return;
 
-    rows.forEach(row => {
+    const csv = [];
+    const headerRow = table.querySelector("thead tr");
+    if (headerRow) {
+        const cols = headerRow.querySelectorAll("th");
+        const headers = [];
+        for (let i = 0; i < cols.length - 2; i++) {
+            const text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
+            headers.push('"' + text.replace(/"/g, '""') + '"');
+        }
+        csv.push(headers.join(","));
+    }
+
+    const dataRows = table.querySelectorAll("tbody tr.house-row");
+    dataRows.forEach(row => {
         if (row.style.display === "none") return;
-        const cols = row.querySelectorAll("th, td");
+        const cols = row.querySelectorAll("td");
         const rowData = [];
         for (let i = 0; i < cols.length - 2; i++) {
-            let text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
+            const text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
             rowData.push('"' + text.replace(/"/g, '""') + '"');
         }
         if (rowData.length > 0) csv.push(rowData.join(","));
     });
 
-    const csvFile = new Blob([csv.join("\n")], { type: "text/csv" });
+    const csvFile = new Blob([csv.join("\n")], { type: "text/csv;charset=utf-8;" });
     const downloadLink = document.createElement("a");
     downloadLink.download = "houses_buildings_portfolio.csv";
     downloadLink.href = window.URL.createObjectURL(csvFile);

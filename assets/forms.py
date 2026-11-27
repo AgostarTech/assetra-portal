@@ -14,10 +14,51 @@ from .models import (
 
 
 # ============================================================
+# SHARED DECIMAL PARSING MIXIN
+# ============================================================
+
+class CommaDecimalMixin:
+    """Parses comma-formatted numeric strings into Decimal with optional non-negative check."""
+
+    def _parse_decimal(self, field_name, allow_negative=False):
+        data = self.cleaned_data.get(field_name)
+        if data in (None, ""):
+            return None
+        if isinstance(data, Decimal):
+            value = data
+        elif isinstance(data, str):
+            cleaned_str = data.replace(",", "").strip()
+            if not cleaned_str:
+                return None
+            try:
+                value = Decimal(cleaned_str)
+            except InvalidOperation:
+                raise forms.ValidationError("Enter a valid number.")
+        else:
+            try:
+                value = Decimal(str(data))
+            except InvalidOperation:
+                raise forms.ValidationError("Enter a valid number.")
+
+        if not allow_negative and value < 0:
+            raise forms.ValidationError("Value cannot be negative.")
+        return value
+
+    def _set_formatted_initial(self, field_name, decimals=2, trim_zeros=False):
+        if self.instance and self.instance.pk and not self.is_bound:
+            val = getattr(self.instance, field_name, None)
+            if val is not None:
+                fmt = f"{{:,.{decimals}f}}".format(val)
+                if trim_zeros and "." in fmt:
+                    fmt = fmt.rstrip("0").rstrip(".")
+                self.initial[field_name] = fmt
+
+
+# ============================================================
 # MAIN ASSET FORM
 # ============================================================
 
-class AssetForm(forms.ModelForm):
+class AssetForm(CommaDecimalMixin, forms.ModelForm):
     CURRENCY_CHOICES = [
         ("TZS", "TZS - Tanzanian Shilling"),
         ("KES", "KES - Kenyan Shilling"),
@@ -40,7 +81,7 @@ class AssetForm(forms.ModelForm):
     )
     current_estimated_value = forms.CharField(
         required=False,
-        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "0.00"})
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Auto-calculated if left blank"})
     )
 
     class Meta:
@@ -74,33 +115,17 @@ class AssetForm(forms.ModelForm):
             ),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["valuation_date"].required = False
+        self._set_formatted_initial("purchase_price", decimals=2)
+        self._set_formatted_initial("current_estimated_value", decimals=2)
+
     def clean_purchase_price(self):
-        data = self.cleaned_data.get("purchase_price")
-        if data in [None, ""]:
-            return None
-        if isinstance(data, str):
-            cleaned_str = data.replace(",", "").strip()
-            if not cleaned_str:
-                return None
-            try:
-                return Decimal(cleaned_str)
-            except InvalidOperation:
-                raise forms.ValidationError("Enter a valid number.")
-        return data
+        return self._parse_decimal("purchase_price", allow_negative=False)
 
     def clean_current_estimated_value(self):
-        data = self.cleaned_data.get("current_estimated_value")
-        if data in [None, ""]:
-            return None
-        if isinstance(data, str):
-            cleaned_str = data.replace(",", "").strip()
-            if not cleaned_str:
-                return None
-            try:
-                return Decimal(cleaned_str)
-            except InvalidOperation:
-                raise forms.ValidationError("Enter a valid number.")
-        return data
+        return self._parse_decimal("current_estimated_value", allow_negative=False)
 
 
 # ============================================================
@@ -121,10 +146,10 @@ class VehicleForm(forms.ModelForm):
                 attrs={"class": "form-control", "placeholder": "e.g., T 123 ABC"}
             ),
             "make": forms.TextInput(
-                attrs={"class": "form-control", "placeholder": "e.g., Toyota"}
+                attrs={"class": "form-control", "placeholder": "e.g., Toyota, Nissan, BMW"}
             ),
             "model": forms.TextInput(
-                attrs={"class": "form-control", "placeholder": "e.g., Land Cruiser"}
+                attrs={"class": "form-control", "placeholder": "e.g., Land Cruiser, X-Trail"}
             ),
             "year": forms.NumberInput(
                 attrs={"class": "form-control", "min": "1900", "max": "2030", "placeholder": "YYYY"}
@@ -133,9 +158,8 @@ class VehicleForm(forms.ModelForm):
 
     def clean_year(self):
         year = self.cleaned_data.get("year")
-        if year is not None:
-            if year < 1900 or year > 2030:
-                raise forms.ValidationError("Please enter a valid manufacturing year between 1900 and 2030.")
+        if year is not None and (year < 1900 or year > 2030):
+            raise forms.ValidationError("Please enter a valid manufacturing year between 1900 and 2030.")
         return year
 
 
@@ -143,7 +167,7 @@ class VehicleForm(forms.ModelForm):
 # LAND FORM
 # ============================================================
 
-class LandForm(forms.ModelForm):
+class LandForm(CommaDecimalMixin, forms.ModelForm):
     size = forms.CharField(
         required=False,
         widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "0.00"})
@@ -152,30 +176,49 @@ class LandForm(forms.ModelForm):
     class Meta:
         model = Land
         fields = [
+            "region",
+            "district",
+            "ward",
+            "street_or_village",
+            "hamlet",
             "location",
             "plot_reference",
             "size",
             "measurement_unit",
         ]
         widgets = {
-            "location": forms.TextInput(attrs={"class": "form-control"}),
+            "region": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Dar es Salaam, Pwani"}
+            ),
+            "district": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Kinondoni, Chalinze"}
+            ),
+            "ward": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Mikocheni"}
+            ),
+            "street_or_village": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Regent Estate or Village name"}
+            ),
+            "hamlet": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Hamlet name (if rural)"}
+            ),
+            "location": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Full address or landmark description"}
+            ),
             "plot_reference": forms.TextInput(attrs={"class": "form-control"}),
-            "measurement_unit": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g., Acres, Sq Meters"})
+            "measurement_unit": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Acres, Sq Meters, Hectares"}
+            ),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for admin_field in ("region", "district", "ward", "street_or_village", "hamlet"):
+            self.fields[admin_field].required = False
+        self._set_formatted_initial("size", decimals=2)
+
     def clean_size(self):
-        data = self.cleaned_data.get("size")
-        if data in [None, ""]:
-            return None
-        if isinstance(data, str):
-            cleaned_str = data.replace(",", "").strip()
-            if not cleaned_str:
-                return None
-            try:
-                return Decimal(cleaned_str)
-            except InvalidOperation:
-                raise forms.ValidationError("Enter a valid number.")
-        return data
+        return self._parse_decimal("size", allow_negative=False)
 
 
 # ============================================================
@@ -186,62 +229,93 @@ class HouseForm(forms.ModelForm):
     class Meta:
         model = House
         fields = [
+            "region",
+            "district",
+            "ward",
+            "street_or_village",
+            "hamlet",
             "location",
             "property_identification",
             "building_information",
         ]
 
         widgets = {
-            "location": forms.TextInput(attrs={"class": "form-control"}),
+            "region": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Dar es Salaam, Arusha"}
+            ),
+            "district": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Ilala, Kinondoni"}
+            ),
+            "ward": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Masaki"}
+            ),
+            "street_or_village": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Street or Village name"}
+            ),
+            "hamlet": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Hamlet name (if rural)"}
+            ),
+            "location": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Full street/plot address"}
+            ),
             "property_identification": forms.TextInput(attrs={"class": "form-control"}),
             "building_information": forms.Textarea(
                 attrs={"rows": 3, "class": "form-control"}
             ),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for admin_field in ("region", "district", "ward", "street_or_village", "hamlet"):
+            self.fields[admin_field].required = False
+
 
 # ============================================================
 # STOCK FORM
 # ============================================================
 
-class StockForm(forms.ModelForm):
+class StockForm(CommaDecimalMixin, forms.ModelForm):
     units = forms.CharField(
         required=False,
         widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "0"})
+    )
+    price_per_share = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "0.00"})
     )
 
     class Meta:
         model = Stock
         fields = [
+            "share_category",
             "company",
             "ticker",
             "units",
+            "price_per_share",
         ]
         widgets = {
+            "share_category": forms.Select(attrs={"class": "form-select"}),
             "company": forms.TextInput(attrs={"class": "form-control"}),
-            "ticker": forms.TextInput(attrs={"class": "form-control"}),
+            "ticker": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g., CRDB, NMB, VODA, DSE"}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._set_formatted_initial("units", decimals=4, trim_zeros=True)
+        self._set_formatted_initial("price_per_share", decimals=2)
+
     def clean_units(self):
-        data = self.cleaned_data.get("units")
-        if data in [None, ""]:
-            return None
-        if isinstance(data, str):
-            cleaned_str = data.replace(",", "").strip()
-            if not cleaned_str:
-                return None
-            try:
-                return Decimal(cleaned_str)
-            except InvalidOperation:
-                raise forms.ValidationError("Enter a valid number.")
-        return data
+        return self._parse_decimal("units", allow_negative=False)
+
+    def clean_price_per_share(self):
+        return self._parse_decimal("price_per_share", allow_negative=False)
 
 
 # ============================================================
 # GOVERNMENT BOND FORM
 # ============================================================
 
-class GovernmentBondForm(forms.ModelForm):
+class GovernmentBondForm(CommaDecimalMixin, forms.ModelForm):
     face_value = forms.CharField(
         required=False,
         widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "0.00"})
@@ -261,39 +335,22 @@ class GovernmentBondForm(forms.ModelForm):
         ]
 
         widgets = {
-            "issuer": forms.TextInput(attrs={"class": "form-control"}),
+            "issuer": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g., Bank of Tanzania"}),
             "maturity_date": forms.DateInput(
                 attrs={"type": "date", "class": "form-control"}
             ),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._set_formatted_initial("face_value", decimals=2)
+        self._set_formatted_initial("coupon_rate", decimals=2)
+
     def clean_face_value(self):
-        data = self.cleaned_data.get("face_value")
-        if data in [None, ""]:
-            return None
-        if isinstance(data, str):
-            cleaned_str = data.replace(",", "").strip()
-            if not cleaned_str:
-                return None
-            try:
-                return Decimal(cleaned_str)
-            except InvalidOperation:
-                raise forms.ValidationError("Enter a valid number.")
-        return data
+        return self._parse_decimal("face_value", allow_negative=False)
 
     def clean_coupon_rate(self):
-        data = self.cleaned_data.get("coupon_rate")
-        if data in [None, ""]:
-            return None
-        if isinstance(data, str):
-            cleaned_str = data.replace(",", "").strip()
-            if not cleaned_str:
-                return None
-            try:
-                return Decimal(cleaned_str)
-            except InvalidOperation:
-                raise forms.ValidationError("Enter a valid number.")
-        return data
+        return self._parse_decimal("coupon_rate", allow_negative=False)
 
 
 # ============================================================

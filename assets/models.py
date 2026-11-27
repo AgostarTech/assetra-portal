@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -109,7 +110,7 @@ class Asset(models.Model):
     liability_amount = models.DecimalField(
         max_digits=15,
         decimal_places=2,
-        default=0.00,
+        default=Decimal("0.00"),
     )
 
     current_estimated_value = models.DecimalField(
@@ -183,6 +184,13 @@ class Land(models.Model):
         related_name="land_details",
     )
 
+    # Tanzania administrative hierarchy (Region -> District -> Ward -> Street/Village -> Hamlet)
+    region = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    district = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    ward = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    street_or_village = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    hamlet = models.CharField(max_length=120, blank=True, default="", db_index=True)
+
     location = models.CharField(max_length=255)
 
     plot_reference = models.CharField(
@@ -200,6 +208,13 @@ class Land(models.Model):
         default="Square Meters",
     )
 
+    valuation_trace = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text=_("Records the matched administrative benchmark and source for audit traceability."),
+    )
+
     def __str__(self):
         return f"Plot {self.plot_reference} at {self.location}"
 
@@ -214,6 +229,12 @@ class House(models.Model):
         on_delete=models.CASCADE,
         related_name="house_details",
     )
+
+    region = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    district = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    ward = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    street_or_village = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    hamlet = models.CharField(max_length=120, blank=True, default="", db_index=True)
 
     location = models.CharField(max_length=255)
 
@@ -253,7 +274,7 @@ class Stock(models.Model):
     )
 
     company = models.CharField(max_length=255)
-    
+
     ticker = models.CharField(
         max_length=20,
         blank=True,
@@ -269,7 +290,7 @@ class Stock(models.Model):
     price_per_share = models.DecimalField(
         max_digits=15,
         decimal_places=2,
-        default=0.00,
+        default=Decimal("0.00"),
     )
 
     @property
@@ -479,7 +500,7 @@ class AuditLog(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="asset_audit_logs",  # Fixed clash with audit app
+        related_name="asset_audit_logs",
     )
     action = models.CharField(max_length=20, choices=ActionChoices.choices)
     model_name = models.CharField(max_length=100)
@@ -495,3 +516,146 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"[{self.timestamp.strftime('%Y-%m-%d %H:%M')}] {self.user} performed {self.action} on {self.model_name} (#{self.object_id})"
+
+
+# ============================================================
+# MARKET & VALUATION BENCHMARK CATALOGS
+# ============================================================
+
+class ExchangeRateBenchmark(models.Model):
+    """Stores FX conversion rates relative to TZS (1 unit of currency = X TZS)."""
+    currency_code = models.CharField(max_length=10, unique=True, db_index=True)
+    tzs_per_unit = models.DecimalField(max_digits=15, decimal_places=4)
+    source_name = models.CharField(max_length=200, default="Bank of Tanzania / Market FX")
+    rate_date = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["currency_code"]
+
+    def __str__(self):
+        return f"1 {self.currency_code} = {self.tzs_per_unit} TZS"
+
+
+class LandValuationBenchmark(models.Model):
+    """
+    Traceable land valuation rates across Tanzania's administrative hierarchy:
+    Region -> District -> Ward -> Street / Village -> Hamlet.
+    """
+    class SourceType(models.TextChoices):
+        MINISTRY_TABLE = "MINISTRY_TABLE", _("Ministry of Lands Indicative Rate")
+        VALUATION_REPORT = "VALUATION_REPORT", _("Certified Valuation Report")
+        MARKET_SURVEY = "MARKET_SURVEY", _("Market Listing / Broker Survey")
+        OTHER = "OTHER", _("Other Verified Source")
+
+    country = models.CharField(max_length=60, default="Tanzania", db_index=True)
+    region = models.CharField(max_length=120, db_index=True)
+    district = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    ward = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    street_or_village = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    hamlet = models.CharField(max_length=120, blank=True, default="", db_index=True)
+
+    rate_per_sqm_tzs = models.DecimalField(max_digits=15, decimal_places=2)
+    annual_growth_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=4,
+        default=Decimal("0.1000"),
+    )
+
+    source_type = models.CharField(
+        max_length=30,
+        choices=SourceType.choices,
+        default=SourceType.MINISTRY_TABLE,
+    )
+    source_name = models.CharField(max_length=255)
+    source_reference = models.CharField(max_length=255, blank=True, default="")
+    effective_date = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["region", "district", "ward", "street_or_village", "hamlet"]
+
+    @property
+    def administrative_path(self):
+        parts = [
+            p for p in [self.hamlet, self.street_or_village, self.ward, self.district, self.region] if p
+        ]
+        return " > ".join(parts)
+
+    def __str__(self):
+        return f"{self.administrative_path} — {self.rate_per_sqm_tzs:,.0f} TZS/sqm ({self.source_name})"
+
+
+class VehicleMarketBenchmark(models.Model):
+    """
+    Global vehicle catalog & market benchmark prices (all manufacturers worldwide).
+    Leave `model` blank for a manufacturer-wide fallback benchmark.
+    """
+    make = models.CharField(max_length=100, db_index=True)
+    model = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    year_from = models.PositiveIntegerField(null=True, blank=True)
+    year_to = models.PositiveIntegerField(null=True, blank=True)
+    base_market_price_tzs = models.DecimalField(max_digits=15, decimal_places=2)
+    annual_depreciation_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=4,
+        default=Decimal("0.1200"),
+    )
+    source_name = models.CharField(max_length=255, default="Vehicle Market & Dealer Catalog")
+    effective_date = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["make", "model", "-year_to"]
+
+    def __str__(self):
+        label = f"{self.make} {self.model}".strip()
+        return f"{label} — {self.base_market_price_tzs:,.0f} TZS ({self.source_name})"
+
+
+class StockMarketPrice(models.Model):
+    """Stores market share/ETF prices across DSE and international exchanges."""
+    ticker = models.CharField(max_length=30, unique=True, db_index=True)
+    company_name = models.CharField(max_length=200, blank=True, default="")
+    exchange = models.CharField(max_length=50, default="DSE", db_index=True)
+    price_per_share = models.DecimalField(max_digits=15, decimal_places=4)
+    currency = models.CharField(max_length=10, default="TZS")
+    source_name = models.CharField(max_length=255, default="Dar es Salaam Stock Exchange (DSE)")
+    price_date = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["exchange", "ticker"]
+
+    def __str__(self):
+        return f"{self.ticker} ({self.exchange}) — {self.price_per_share:,.2f} {self.currency}"
+
+
+class BondMarketBenchmark(models.Model):
+    """Stores Bank of Tanzania (BoT) and sovereign/corporate bond prices per 100 face value."""
+    issuer = models.CharField(max_length=150, default="Bank of Tanzania", db_index=True)
+    bond_series = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    tenor_years = models.PositiveIntegerField(null=True, blank=True)
+    coupon_rate = models.DecimalField(max_digits=6, decimal_places=3, null=True, blank=True)
+    price_per_100 = models.DecimalField(
+        max_digits=10,
+        decimal_places=4,
+        default=Decimal("100.0000"),
+        help_text=_("Clean/weighted average market price per 100 units of face value."),
+    )
+    yield_to_maturity = models.DecimalField(max_digits=6, decimal_places=3, null=True, blank=True)
+    currency = models.CharField(max_length=10, default="TZS")
+    source_name = models.CharField(max_length=255, default="Bank of Tanzania Auction Results")
+    auction_date = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["issuer", "-auction_date", "tenor_years"]
+
+    def __str__(self):
+        return f"{self.issuer} {self.bond_series or f'{self.tenor_years}Y'} — {self.price_per_100}/100"

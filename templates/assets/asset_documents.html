@@ -316,11 +316,11 @@
     <section class="asset-stats" aria-label="Document summary">
         <article class="asset-stat">
             <span class="asset-stat-label">Total Documents</span>
-            <strong class="asset-stat-value" id="statTotalDocs">{{ document_count|default:0 }}</strong>
+            <strong class="asset-stat-value" id="statTotalDocs">{{ document_count|default:documents|length }}</strong>
         </article>
         <article class="asset-stat">
             <span class="asset-stat-label">Displayed Files</span>
-            <strong class="asset-stat-value" id="statFilteredDocs">{{ document_count|default:0 }}</strong>
+            <strong class="asset-stat-value" id="statFilteredDocs">{{ document_count|default:documents|length }}</strong>
         </article>
     </section>
 
@@ -354,12 +354,19 @@
                 </thead>
                 <tbody id="docTableBody">
                     {% for document in documents %}
+                    {% with fname=document.file.name|default:""|lower %}
                     <tr data-doc-row
-                        data-search="{{ document.title|lower }} {{ document.get_document_type_display|lower }} {{ document.asset.name|lower }}">
+                        data-search="{{ document.title|lower }} {{ document.get_document_type_display|lower }} {{ document.asset.name|lower }} {{ document.uploaded_by|default:''|lower }}">
                         <td>
                             <div class="doc-name-cell">
                                 <span class="doc-type-icon">
-                                    <i class="fa-solid fa-file-pdf" style="color: #dc2626;"></i>
+                                    {% if ".pdf" in fname %}
+                                        <i class="fa-solid fa-file-pdf" style="color: #dc2626;"></i>
+                                    {% elif ".png" in fname or ".jpg" in fname or ".jpeg" in fname %}
+                                        <i class="fa-solid fa-file-image" style="color: var(--asset-primary);"></i>
+                                    {% else %}
+                                        <i class="fa-solid fa-file-lines" style="color: var(--asset-primary);"></i>
+                                    {% endif %}
                                 </span>
                                 <div>
                                     <span class="doc-title">{{ document.title }}</span>
@@ -400,6 +407,7 @@
                             {% endif %}
                         </td>
                     </tr>
+                    {% endwith %}
                     {% empty %}
                     <tr>
                         <td colspan="6" class="asset-empty">
@@ -471,22 +479,34 @@
 })();
 
 function exportDocumentsCSV() {
-    const rows = document.querySelectorAll("#masterDocTable tr");
-    const csv = [];
+    const table = document.getElementById("masterDocTable");
+    if (!table) return;
 
-    rows.forEach(row => {
-        if (row.style.display === "none" || row.hidden) return;
-        const cols = row.querySelectorAll("th, td");
-        const rowData = [];
-        // Skip the last column (File Control actions)
+    const csv = [];
+    const headerRow = table.querySelector("thead tr");
+    if (headerRow) {
+        const cols = headerRow.querySelectorAll("th");
+        const headers = [];
         for (let i = 0; i < cols.length - 1; i++) {
-            let text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
+            const text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
+            headers.push('"' + text.replace(/"/g, '""') + '"');
+        }
+        csv.push(headers.join(","));
+    }
+
+    const dataRows = table.querySelectorAll("tbody tr[data-doc-row]");
+    dataRows.forEach(row => {
+        if (row.hidden || row.style.display === "none") return;
+        const cols = row.querySelectorAll("td");
+        const rowData = [];
+        for (let i = 0; i < cols.length - 1; i++) {
+            const text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
             rowData.push('"' + text.replace(/"/g, '""') + '"');
         }
-        if (rowData.length > 0) csv.push(rowData.join(","));
+        csv.push(rowData.join(","));
     });
 
-    const csvFile = new Blob([csv.join("\n")], { type: "text/csv" });
+    const csvFile = new Blob([csv.join("\n")], { type: "text/csv;charset=utf-8;" });
     const downloadLink = document.createElement("a");
     downloadLink.download = "supporting_documents_portfolio.csv";
     downloadLink.href = window.URL.createObjectURL(csvFile);

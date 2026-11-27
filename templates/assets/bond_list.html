@@ -216,7 +216,7 @@
     <section class="asset-hero">
         <div>
             <h2>Government Bonds Management</h2>
-            <p>Track sovereign debt holdings, fixed income maturities, coupon payouts, and certificates.</p>
+            <p>Track sovereign debt holdings (including BoT Treasury bonds), face values, coupon payouts, maturities, and certificates.</p>
         </div>
         <div class="hero-actions">
             <button type="button" onclick="exportBondsCSV()" class="btn-hero-outline">
@@ -231,7 +231,7 @@
     <div class="asset-toolbar">
         <div class="search-box">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="bondSearchInput" placeholder="Search by bond name, issuer, or ID..." onkeyup="filterBondsTable()">
+            <input type="text" id="bondSearchInput" placeholder="Search by bond name, issuer, reference, or ID..." onkeyup="filterBondsTable()">
         </div>
         <span class="asset-count-badge">
             Total Bonds: <strong id="bondCount">{{ assets|length }}</strong>
@@ -245,6 +245,7 @@
                     <tr>
                         <th scope="col">Bond / Security Details</th>
                         <th scope="col">Issuer &amp; Coupon</th>
+                        <th scope="col">Face Value</th>
                         <th scope="col">Maturity Date</th>
                         <th scope="col">Estimated Valuation</th>
                         <th scope="col">Documents</th>
@@ -261,7 +262,9 @@
                                 </span>
                                 <div>
                                     <strong style="display:block; color:var(--asset-text);">{{ asset.name }}</strong>
-                                    <small style="color:var(--asset-muted);">ID: #{{ asset.id }} • {{ asset.get_status_display }}</small>
+                                    <small style="color:var(--asset-muted);">
+                                        ID: #{{ asset.id }}{% if asset.unique_reference %} • Ref: {{ asset.unique_reference }}{% endif %} • {{ asset.get_status_display }}
+                                    </small>
                                 </div>
                             </div>
                         </td>
@@ -269,6 +272,13 @@
                             {% if asset.bond_details %}
                                 <strong style="display:block; color:var(--asset-text);">{{ asset.bond_details.issuer }}</strong>
                                 <span class="status-pill">{{ asset.bond_details.coupon_rate }}% Coupon</span>
+                            {% else %}
+                                <span style="color:var(--asset-muted);">—</span>
+                            {% endif %}
+                        </td>
+                        <td style="font-weight: 650; color: var(--asset-text);">
+                            {% if asset.bond_details and asset.bond_details.face_value is not None %}
+                                {{ asset.currency|default:"TZS" }} {{ asset.bond_details.face_value|floatformat:2|intcomma }}
                             {% else %}
                                 <span style="color:var(--asset-muted);">—</span>
                             {% endif %}
@@ -282,13 +292,16 @@
                                 <span style="color:var(--asset-muted);">—</span>
                             {% endif %}
                         </td>
-                        <td style="font-weight: 750; color: var(--asset-text);">
-                            {{ asset.currency|default:"TZS" }} {{ asset.current_estimated_value|default:0|floatformat:0|intcomma }}
+                        <td style="font-weight: 750; color: var(--asset-primary);">
+                            {{ asset.currency|default:"TZS" }} {{ asset.current_estimated_value|default:0|floatformat:2|intcomma }}
+                            {% if asset.valuation_date %}
+                                <span style="display:block; font-size:10px; font-weight:500; color:var(--asset-muted);">As of {{ asset.valuation_date|date:"d M Y" }}</span>
+                            {% endif %}
                         </td>
                         <td>
                             {% with doc=asset.supporting_documents.first %}
                                 {% if doc %}
-                                    <a href="{{ doc.file.url }}" target="_blank" class="asset-action-btn" title="{{ doc.title }}">
+                                    <a href="{{ doc.file.url }}" target="_blank" rel="noopener noreferrer" class="asset-action-btn" title="{{ doc.title }}">
                                         <i class="fa-solid fa-file-pdf" style="color:#dc2626;"></i> View Doc
                                     </a>
                                 {% else %}
@@ -317,7 +330,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" class="asset-empty">
+                        <td colspan="7" class="asset-empty">
                             <strong>No government bonds registered yet</strong>
                             <p style="margin: 5px 0 0; font-size: 12px;">Add your first bond using the button above.</p>
                         </td>
@@ -350,22 +363,34 @@ function filterBondsTable() {
 }
 
 function exportBondsCSV() {
-    const rows = document.querySelectorAll("#bondsTable tr");
-    const csv = [];
+    const table = document.getElementById("bondsTable");
+    if (!table) return;
 
-    rows.forEach(row => {
+    const csv = [];
+    const headerRow = table.querySelector("thead tr");
+    if (headerRow) {
+        const cols = headerRow.querySelectorAll("th");
+        const headers = [];
+        for (let i = 0; i < cols.length - 2; i++) {
+            const text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
+            headers.push('"' + text.replace(/"/g, '""') + '"');
+        }
+        csv.push(headers.join(","));
+    }
+
+    const dataRows = table.querySelectorAll("tbody tr.bond-row");
+    dataRows.forEach(row => {
         if (row.style.display === "none") return;
-        const cols = row.querySelectorAll("th, td");
-        // Skip the last two columns (Documents & Action buttons)
+        const cols = row.querySelectorAll("td");
         const rowData = [];
         for (let i = 0; i < cols.length - 2; i++) {
-            let text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
+            const text = cols[i].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/\s+/g, " ").trim();
             rowData.push('"' + text.replace(/"/g, '""') + '"');
         }
         if (rowData.length > 0) csv.push(rowData.join(","));
     });
 
-    const csvFile = new Blob([csv.join("\n")], { type: "text/csv" });
+    const csvFile = new Blob([csv.join("\n")], { type: "text/csv;charset=utf-8;" });
     const downloadLink = document.createElement("a");
     downloadLink.download = "government_bonds_portfolio.csv";
     downloadLink.href = window.URL.createObjectURL(csvFile);
